@@ -53,8 +53,11 @@ function getStoredCustomTheme(): Theme | undefined {
 export function ThemeProvider({ children }: { children: ReactNode }) {
   let defaultTheme = useAppContext().defaultTheme;
   let initialTheme = localStorage.getItem("theme") ?? defaultTheme;
+  //keep a saved custom theme on reload instead of falling back to the default
+  const hasCustomTheme =
+    initialTheme === "custom" && getStoredCustomTheme() !== undefined;
   const [themeName, setThemeName] = useState(
-    themes[initialTheme] ? initialTheme : defaultTheme,
+    themes[initialTheme] || hasCustomTheme ? initialTheme : defaultTheme,
   );
   const [currentTheme, setCurrentTheme] = useState<Theme>(() => {
     if (initialTheme === "custom") {
@@ -108,7 +111,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
 
     root.setAttribute("data-theme", themeName);
-    localStorage.setItem("bgcolor", themes[themeName].bg);
+    //custom themes aren't in themes, so use the applied theme
+    localStorage.setItem("bgcolor", currentTheme.bg);
 
     if (themeName === "custom") {
       applyCustomThemeVars(currentTheme);
