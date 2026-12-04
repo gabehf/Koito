@@ -25,6 +25,10 @@ Koito uses SQLite for all new installations as of `v0.2.1`. If you are running a
 
 You can find a full list of configuration options in the [configuration reference](/reference/configuration).
 
+## Deploy Koito on Weeny Cloud
+
+[Deploy Koito on Weeny Cloud](https://weeny.cloud/deploy/koito) sets up Koito with SQLite storage and a private HTTPS address. Read the generated admin password from `/data/koito/config.env` on the VM. After signing in, open **API Keys** to get a ListenBrainz token for your client.
+
 ## Build from source
 
 If you don't want to use docker, you can also build the application from source.
