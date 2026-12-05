@@ -162,7 +162,7 @@ export default function RewindPage() {
                 {Array.from(
                   {
                     length:
-                      new Date().getFullYear() - firstActivity.getFullYear(),
+                      new Date().getFullYear() - firstActivity.getFullYear() + 1,
                   },
                   (_, index) => firstActivity.getFullYear() + index,
                 ).map((y) => (
