@@ -317,6 +317,6 @@ func doLbzRelay(requestBytes []byte, l *zerolog.Logger) {
 }
 
 func buildCoalescingKey(p LbzSubmitListenPayload) string {
-	metadata, _ := json.Marshal(p.TrackMeta)
-	return string(metadata)
+	key, _ := json.Marshal([3]string{p.TrackMeta.ArtistName, p.TrackMeta.TrackName, p.TrackMeta.ReleaseName})
+	return string(key)
 }
