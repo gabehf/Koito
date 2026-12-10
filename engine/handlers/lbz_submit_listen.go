@@ -3,7 +3,6 @@ package handlers
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -75,8 +74,6 @@ const (
 	maxListensPerRequest = 1000
 )
 
-var sfGroup singleflight.Group
-
 type submitListenHandlerStore interface {
 	db.ArtistStore
 	db.AlbumStore
@@ -85,6 +82,7 @@ type submitListenHandlerStore interface {
 }
 
 func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainzCaller) func(w http.ResponseWriter, r *http.Request) {
+	var sfGroup singleflight.Group
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -227,11 +225,14 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 				SkipSaveListen:     req.ListenType == ListenTypePlayingNow,
 			}
 
-			_, err, shared := sfGroup.Do(buildCoalescingKey(payload, req.ListenType), func() (interface{}, error) {
-				return 0, catalog.SubmitListen(r.Context(), store, opts)
+			result, err, shared := sfGroup.Do(buildCoalescingKey(payload), func() (interface{}, error) {
+				return catalog.AssociateListen(r.Context(), store, opts)
 			})
 			if shared {
 				l.Info().Msg("LbzSubmitListenHandler: Duplicate requests detected; results were coalesced")
+			}
+			if err == nil {
+				err = catalog.SaveAssociatedListen(r.Context(), store, opts, result.(*catalog.ListenAssociation))
 			}
 			if err != nil {
 				l.Err(err).Msg("LbzSubmitListenHandler: Failed to submit listen")
@@ -315,6 +316,7 @@ func doLbzRelay(requestBytes []byte, l *zerolog.Logger) {
 	}
 }
 
-func buildCoalescingKey(p LbzSubmitListenPayload, listenType LbzListenType) string {
-	return fmt.Sprintf("%s:%s:%s:%s", listenType, p.TrackMeta.ArtistName, p.TrackMeta.TrackName, p.TrackMeta.ReleaseName)
+func buildCoalescingKey(p LbzSubmitListenPayload) string {
+	metadata, _ := json.Marshal(p.TrackMeta)
+	return string(metadata)
 }
