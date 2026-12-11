@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/cfg"
@@ -25,11 +26,15 @@ type blockingArtistStore struct {
 	*sqlite.Sqlite
 	started chan struct{}
 	release chan struct{}
+	ctx     chan context.Context
 	calls   atomic.Int32
 }
 
 func (s *blockingArtistStore) GetArtist(ctx context.Context, opts db.GetArtistOpts) (*models.Artist, error) {
 	if s.calls.Add(1) == 1 {
+		if s.ctx != nil {
+			s.ctx <- ctx
+		}
 		close(s.started)
 		<-s.release
 	}
@@ -133,6 +138,59 @@ func TestConcurrentPlayingNowAndSingle(t *testing.T) {
 			require.Equal(t, "single client", client)
 		})
 	}
+}
+
+func TestSharedAssociationSurvivesFirstRequestCancellation(t *testing.T) {
+	database, err := sqlite.NewInMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { database.Close(context.Background()) })
+	require.NoError(t, database.Exec(`INSERT INTO users (id, username, password) VALUES (1, 'first', 'test'), (2, 'second', 'test')`))
+
+	synctest.Test(t, func(t *testing.T) {
+		previousStore := memkv.Store
+		memkv.Store = memkv.NewStore(0)
+		defer func() {
+			memkv.Store.Close()
+			memkv.Store = previousStore
+		}()
+		store := &blockingArtistStore{Sqlite: database, started: make(chan struct{}), release: make(chan struct{}), ctx: make(chan context.Context, 1)}
+		var release sync.Once
+		defer release.Do(func() { close(store.release) })
+		handler := LbzSubmitListenHandler(store, nil)
+		request := func(userID int32, listenType string) *http.Request {
+			body := `{"listen_type":"` + listenType + `","payload":[{"listened_at":1700000000,"track_metadata":{"artist_name":"artist","track_name":"track","release_name":"album","additional_info":{"duration":120}}}]}`
+			r := httptest.NewRequest(http.MethodPost, "/submit-listens", strings.NewReader(body))
+			return r.WithContext(context.WithValue(r.Context(), middleware.UserContextKey, &models.User{ID: userID}))
+		}
+		first := request(1, "playing_now")
+		ctx, cancel := context.WithCancel(first.Context())
+		defer cancel()
+		responses := make(chan *httptest.ResponseRecorder, 2)
+		submit := func(r *http.Request) {
+			w := httptest.NewRecorder()
+			handler(w, r)
+			responses <- w
+		}
+		go submit(first.WithContext(ctx))
+		<-store.started
+		associationCtx := <-store.ctx
+		deadline, ok := associationCtx.Deadline()
+		require.True(t, ok)
+		require.Equal(t, 30*time.Second, time.Until(deadline))
+		go submit(request(2, "single"))
+		synctest.Wait()
+		cancel()
+		require.NoError(t, associationCtx.Err())
+		release.Do(func() { close(store.release) })
+		response1, response2 := <-responses, <-responses
+		require.True(t, response1.Code == http.StatusOK || response2.Code == http.StatusOK)
+		require.EqualValues(t, 1, store.calls.Load(), "catalog associations should be coalesced")
+		_, ok = memkv.Store.Get("1")
+		require.False(t, ok, "canceled requests must not update playing-now state")
+		var userID int32
+		require.NoError(t, database.QueryRow("SELECT user_id FROM listens WHERE user_id = 2").Scan(&userID))
+		require.EqualValues(t, 2, userID)
+	})
 }
 
 func TestBuildCoalescingKey(t *testing.T) {

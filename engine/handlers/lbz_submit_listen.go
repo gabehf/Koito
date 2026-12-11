@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -72,6 +73,7 @@ type LbzAdditionalInfo struct {
 
 const (
 	maxListensPerRequest = 1000
+	associationTimeout   = 30 * time.Second
 )
 
 type submitListenHandlerStore interface {
@@ -226,10 +228,15 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 			}
 
 			result, err, shared := sfGroup.Do(buildCoalescingKey(payload), func() (interface{}, error) {
-				return catalog.AssociateListen(r.Context(), store, opts)
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), associationTimeout)
+				defer cancel()
+				return catalog.AssociateListen(ctx, store, opts)
 			})
 			if shared {
 				l.Info().Msg("LbzSubmitListenHandler: Duplicate requests detected; results were coalesced")
+			}
+			if err == nil {
+				err = r.Context().Err()
 			}
 			if err == nil {
 				err = catalog.SaveAssociatedListen(r.Context(), store, opts, result.(*catalog.ListenAssociation))
