@@ -74,15 +74,26 @@ type submitListenStore interface {
 	db.ListenStore
 }
 
+type ListenAssociation struct {
+	Track   *models.Track
+	Artists []*models.Artist
+	Album   *models.Album
+}
+
 func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListenOpts) error {
+	association, err := AssociateListen(ctx, store, opts)
+	if err != nil {
+		return err
+	}
+	return SaveAssociatedListen(ctx, store, opts, association)
+}
+
+func AssociateListen(ctx context.Context, store submitListenStore, opts SubmitListenOpts) (*ListenAssociation, error) {
 	l := logger.FromContext(ctx)
 
 	if opts.Artist == "" || opts.TrackTitle == "" {
-		return errors.New("track name and artist are required")
+		return nil, errors.New("track name and artist are required")
 	}
-
-	// bandaid to ensure new activity does not have sub-second precision
-	opts.Time = opts.Time.Truncate(time.Second)
 
 	artists, err := AssociateArtists(
 		ctx,
@@ -98,7 +109,7 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 		})
 	if err != nil {
 		l.Err(err).Msg("Failed to associate artists to listen")
-		return fmt.Errorf("SubmitListen: %w", err)
+		return nil, fmt.Errorf("SubmitListen: %w", err)
 	} else if len(artists) < 1 {
 		l.Debug().Msg("Failed to associate any artists to release")
 	}
@@ -120,7 +131,7 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 	})
 	if err != nil {
 		l.Error().Err(err).Msg("Failed to associate release group to listen")
-		return fmt.Errorf("SubmitListen: %w", err)
+		return nil, fmt.Errorf("SubmitListen: %w", err)
 	}
 	l.Debug().Any("album", rg).Msg("Matched listen to release")
 
@@ -140,7 +151,7 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 	})
 	if err != nil {
 		l.Error().Err(err).Msg("Failed to associate track to listen")
-		return fmt.Errorf("SubmitListen: %w", err)
+		return nil, fmt.Errorf("SubmitListen: %w", err)
 	}
 	l.Debug().Any("track", track).Msg("Matched listen to track")
 
@@ -175,6 +186,13 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 		}
 	}
 
+	return &ListenAssociation{Track: track, Artists: artists, Album: rg}, nil
+}
+
+func SaveAssociatedListen(ctx context.Context, store db.ListenStore, opts SubmitListenOpts, association *ListenAssociation) error {
+	l := logger.FromContext(ctx)
+	track := association.Track
+
 	if opts.IsNowPlaying {
 		if track.Duration == 0 {
 			memkv.Store.Set(strconv.Itoa(int(opts.UserID)), track.ID)
@@ -187,11 +205,11 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 		return nil
 	}
 
-	l.Info().Msgf("Received listen: '%s' by %s, from release '%s'", track.Title, buildArtistStr(artists), rg.Title)
+	l.Info().Msgf("Received listen: '%s' by %s, from release '%s'", track.Title, buildArtistStr(association.Artists), association.Album.Title)
 
 	return store.SaveListen(ctx, db.SaveListenOpts{
 		TrackID: track.ID,
-		Time:    opts.Time,
+		Time:    opts.Time.Truncate(time.Second),
 		UserID:  opts.UserID,
 		Client:  opts.Client,
 	})
