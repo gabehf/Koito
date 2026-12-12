@@ -39,6 +39,7 @@ export default defineConfig({
             { label: "Importing Data", slug: "guides/importing" },
             { label: "Setting up the Scrobbler", slug: "guides/scrobbler" },
             { label: "Editing Data", slug: "guides/editing" },
+            { label: "Contributing", slug: "guides/contributing" },
           ],
         },
         {
