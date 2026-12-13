@@ -16,10 +16,10 @@ import (
 )
 
 const (
-	maxUsernameLength = 32
-	minUsernameLength = 1
-	maxPasswordLength = 128
-	minPasswordLength = 8
+	maxUsernameLength      = 32
+	minUsernameLength      = 1
+	maxPasswordLengthBytes = 72
+	minPasswordLength      = 8
 )
 
 var usernameRegex = regexp.MustCompile(`^[a-zA-Z0-9_.-]+$`)
@@ -40,11 +40,18 @@ func validateAndNormalizePassword(password string) (string, error) {
 	if length < minPasswordLength {
 		return "", errors.New("password must be at least 8 characters long")
 	}
-	if length > maxPasswordLength {
-		runes := []rune(password)
-		password = string(runes[:maxPasswordLength])
+	if len([]byte(password)) > maxPasswordLengthBytes {
+		password = string(truncateForBcrypt(password))
 	}
 	return password, nil
+}
+
+func truncateForBcrypt(password string) []byte {
+	b := []byte(password)
+	if len(b) > 72 {
+		return b[:72]
+	}
+	return b
 }
 
 func (s *Sqlite) GetUserByUsername(ctx context.Context, username string) (*models.User, error) {
