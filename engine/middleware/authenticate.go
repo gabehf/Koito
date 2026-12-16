@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
@@ -43,20 +42,20 @@ func Authenticate(store db.UserStore, mode AuthMode) func(http.Handler) http.Han
 
 			switch mode {
 			case AuthModeSessionCookie:
-				user, err = validateSession(ctx, store, r)
+				user, err = validateSession(ctx, store, w, r)
 
 			case AuthModeAPIKey:
 				user, err = validateAPIKey(ctx, store, r)
 
 			case AuthModeSessionOrAPIKey:
-				user, err = validateSession(ctx, store, r)
+				user, err = validateSession(ctx, store, w, r)
 				if err != nil || user == nil {
 					user, err = validateAPIKey(ctx, store, r)
 				}
 
 			case AuthModeLoginGate:
 				if cfg.LoginGate() {
-					user, err = validateSession(ctx, store, r)
+					user, err = validateSession(ctx, store, w, r)
 					if err != nil || user == nil {
 						user, err = validateAPIKey(ctx, store, r)
 					}
@@ -85,12 +84,12 @@ func Authenticate(store db.UserStore, mode AuthMode) func(http.Handler) http.Han
 	}
 }
 
-func validateSession(ctx context.Context, store db.UserStore, r *http.Request) (*models.User, error) {
+func validateSession(ctx context.Context, store db.UserStore, w http.ResponseWriter, r *http.Request) (*models.User, error) {
 	l := logger.FromContext(r.Context())
 
 	l.Debug().Msgf("ValidateSession: Checking user authentication via session cookie")
 
-	cookie, err := r.Cookie("koito_session")
+	cookie, err := r.Cookie(SessionCookieName)
 	var sid uuid.UUID
 	if err == nil {
 		sid, err = uuid.Parse(cookie.Value)
@@ -105,24 +104,21 @@ func validateSession(ctx context.Context, store db.UserStore, r *http.Request) (
 
 	l.Debug().Msg("ValidateSession: Retrieved login cookie from request")
 
-	u, err := store.GetUserBySession(r.Context(), sid)
+	u, sess, err := store.GetUserBySession(r.Context(), sid)
 	if err != nil {
 		l.Err(fmt.Errorf("ValidateSession: %w", err)).Msg("Error accessing database")
 		return nil, errors.New("internal server error")
 	}
-	if u == nil {
+	if u == nil || sess == nil {
 		l.Debug().Msg("ValidateSession: No user with session id found")
 		return nil, errors.New("no user with session id found")
 	}
 
-	ctx = context.WithValue(r.Context(), UserContextKey, u)
-	r = r.WithContext(ctx)
+	l.Debug().Msgf("ValidateSession: Extending session for user '%s' if due", u.Username)
 
-	l.Debug().Msgf("ValidateSession: Refreshing session for user '%s'", u.Username)
-
-	store.RefreshSession(r.Context(), sid, time.Now().Add(30*24*time.Hour))
-
-	l.Debug().Msgf("ValidateSession: Refreshed session for user '%s'", u.Username)
+	if RefreshSessionIfDue(ctx, store, w, r, sess) {
+		l.Debug().Msgf("ValidateSession: Extended session for user '%s'", u.Username)
+	}
 
 	return u, nil
 }

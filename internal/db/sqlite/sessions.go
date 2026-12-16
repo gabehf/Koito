@@ -46,20 +46,29 @@ func (s *Sqlite) DeleteSession(ctx context.Context, sessionId uuid.UUID) error {
 	return err
 }
 
-func (s *Sqlite) GetUserBySession(ctx context.Context, sessionId uuid.UUID) (*models.User, error) {
+func (s *Sqlite) GetUserBySession(ctx context.Context, sessionId uuid.UUID) (*models.User, *models.Session, error) {
 	var u models.User
 	var role string
+	var createdAt, expiresAt int64
+	var persistent int
 	err := s.db.QueryRowContext(ctx, `
-		SELECT u.id, u.username, u.role, u.password
+		SELECT u.id, u.username, u.role, u.password, se.created_at, se.expires_at, se.persistent
 		FROM users u JOIN sessions se ON u.id = se.user_id
 		WHERE se.id = ? AND se.expires_at > ?
 		LIMIT 1`,
-		sessionId.String(), time.Now().Unix()).Scan(&u.ID, &u.Username, &role, &u.Password)
+		sessionId.String(), time.Now().Unix(),
+	).Scan(&u.ID, &u.Username, &role, &u.Password, &createdAt, &expiresAt, &persistent)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+		return nil, nil, nil
 	} else if err != nil {
-		return nil, fmt.Errorf("GetUserBySession: %w", err)
+		return nil, nil, fmt.Errorf("GetUserBySession: %w", err)
 	}
 	u.Role = models.UserRole(role)
-	return &u, nil
+	return &u, &models.Session{
+		ID:         sessionId,
+		UserID:     u.ID,
+		CreatedAt:  time.Unix(createdAt, 0).UTC(),
+		ExpiresAt:  time.Unix(expiresAt, 0).UTC(),
+		Persistent: persistent == 1,
+	}, nil
 }

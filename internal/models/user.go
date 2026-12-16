@@ -28,6 +28,14 @@ type ApiKey struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
+// Session lifetimes. A non-persistent session (login without "remember me")
+// keeps the absolute expiry it was created with. A persistent session is
+// extended by PersistentSessionLifetime whenever it is used.
+const (
+	SessionLifetime           = 24 * time.Hour
+	PersistentSessionLifetime = 30 * 24 * time.Hour
+)
+
 type Session struct {
 	ID         uuid.UUID
 	UserID     int32
