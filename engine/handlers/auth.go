@@ -7,6 +7,7 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/models"
 	"github.com/gabehf/koito/internal/utils"
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
@@ -48,9 +49,9 @@ func LoginHandler(store db.UserStore) http.HandlerFunc {
 			return
 		}
 
-		expiresAt := time.Now().Add(24 * time.Hour)
+		expiresAt := time.Now().Add(models.SessionLifetime)
 		if body.RememberMe {
-			expiresAt = time.Now().Add(30 * 24 * time.Hour)
+			expiresAt = time.Now().Add(models.PersistentSessionLifetime)
 		}
 
 		session, err := store.SaveSession(ctx, user.ID, expiresAt, body.RememberMe)
@@ -60,14 +61,7 @@ func LoginHandler(store db.UserStore) http.HandlerFunc {
 			return
 		}
 
-		http.SetCookie(w, &http.Cookie{
-			Name:     "koito_session",
-			Value:    session.ID.String(),
-			Expires:  expiresAt,
-			Path:     "/",
-			HttpOnly: true,
-			Secure:   false,
-		})
+		middleware.SetSessionCookie(w, r, session.ID.String(), expiresAt)
 
 		l.Debug().Msgf("LoginHandler: User %d authenticated", user.ID)
 		w.WriteHeader(http.StatusNoContent)
@@ -81,7 +75,7 @@ func LogoutHandler(store db.UserStore) http.HandlerFunc {
 
 		l.Debug().Msg("LogoutHandler: Received request")
 
-		cookie, err := r.Cookie("koito_session")
+		cookie, err := r.Cookie(middleware.SessionCookieName)
 		if err == nil {
 			sid, err := uuid.Parse(cookie.Value)
 			if err != nil {
@@ -91,13 +85,7 @@ func LogoutHandler(store db.UserStore) http.HandlerFunc {
 			}
 		}
 
-		http.SetCookie(w, &http.Cookie{
-			Name:     "koito_session",
-			Value:    "",
-			Path:     "/",
-			HttpOnly: true,
-			MaxAge:   -1,
-		})
+		middleware.ClearSessionCookie(w, r)
 
 		l.Debug().Msg("LogoutHandler: Session terminated")
 		w.WriteHeader(http.StatusNoContent)

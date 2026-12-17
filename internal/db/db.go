@@ -84,7 +84,7 @@ type ListenStore interface {
 }
 
 type UserStore interface {
-	GetUserBySession(ctx context.Context, sessionId uuid.UUID) (*models.User, error)
+	GetUserBySession(ctx context.Context, sessionId uuid.UUID) (*models.User, *models.Session, error)
 	GetUserByUsername(ctx context.Context, username string) (*models.User, error)
 	GetUserByApiKey(ctx context.Context, key string) (*models.User, error)
 	GetAdminUser(ctx context.Context) (*models.User, error)
