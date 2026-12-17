@@ -17,10 +17,12 @@ import (
 	"time"
 
 	"github.com/gabehf/koito/engine/handlers"
+	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/models"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -1129,4 +1131,103 @@ func TestNowPlaying(t *testing.T) {
 	require.True(t, result.CurrentlyPlaying)
 	require.Equal(t, "花の塔", result.Track.Title)
 	require.Equal(t, int64(123), result.StartedAt)
+}
+
+// TestSessionCookieRefresh covers the session lifetime behaviour reported in
+// #403: the cookie used to expire 30 days after login even though the
+// server-side session kept getting extended on every request.
+func TestSessionCookieRefresh(t *testing.T) {
+	ctx := context.Background()
+
+	doLogin := func(t *testing.T, rememberMe bool) *http.Cookie {
+		t.Helper()
+		body := `{"username":"` + cfg.DefaultUsername() + `","password":"` + cfg.DefaultPassword() +
+			`","remember_me":` + strconv.FormatBool(rememberMe) + `}`
+		resp, err := http.DefaultClient.Post(host()+"/apis/web/v1/login", "application/json", strings.NewReader(body))
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		require.Equal(t, http.StatusNoContent, resp.StatusCode)
+		cookies := resp.Cookies()
+		require.Len(t, cookies, 1)
+		return cookies[0]
+	}
+
+	// getUser makes an authenticated request with the given cookie and returns
+	// the parsed Set-Cookie headers of the response.
+	getUser := func(t *testing.T, cookie *http.Cookie, header map[string]string) []*http.Cookie {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, host()+"/apis/web/v1/user", nil)
+		require.NoError(t, err)
+		req.AddCookie(&http.Cookie{Name: cookie.Name, Value: cookie.Value})
+		for k, v := range header {
+			req.Header.Set(k, v)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		require.Equal(t, http.StatusOK, resp.StatusCode)
+		return resp.Cookies()
+	}
+
+	t.Run("login cookie is SameSite=Lax and not Secure over plain http", func(t *testing.T) {
+		cookie := doLogin(t, true)
+		assert.Equal(t, middleware.SessionCookieName, cookie.Name)
+		assert.Equal(t, "/", cookie.Path)
+		assert.True(t, cookie.HttpOnly)
+		assert.False(t, cookie.Secure)
+		assert.Equal(t, http.SameSiteLaxMode, cookie.SameSite)
+	})
+
+	t.Run("sessions without remember me are never extended", func(t *testing.T) {
+		cookie := doLogin(t, false)
+		sid := uuid.MustParse(cookie.Value)
+
+		_, before, err := store.GetUserBySession(ctx, sid)
+		require.NoError(t, err)
+		require.NotNil(t, before)
+		require.False(t, before.Persistent)
+
+		assert.Empty(t, getUser(t, cookie, nil), "a non-persistent session must not rewrite the cookie")
+
+		_, after, err := store.GetUserBySession(ctx, sid)
+		require.NoError(t, err)
+		require.NotNil(t, after)
+		assert.Equal(t, before.ExpiresAt.Unix(), after.ExpiresAt.Unix())
+	})
+
+	t.Run("persistent sessions are extended at most once a day", func(t *testing.T) {
+		cookie := doLogin(t, true)
+		sid := uuid.MustParse(cookie.Value)
+
+		_, sess, err := store.GetUserBySession(ctx, sid)
+		require.NoError(t, err)
+		require.NotNil(t, sess)
+		require.True(t, sess.Persistent)
+
+		// Nothing to do right after login.
+		assert.Empty(t, getUser(t, cookie, nil))
+
+		// Pretend the session was last extended 29 days ago.
+		require.NoError(t, store.RefreshSession(ctx, sid, time.Now().Add(29*24*time.Hour)))
+
+		cookies := getUser(t, cookie, nil)
+		require.Len(t, cookies, 1, "the cookie must be re-sent with the new expiry")
+		assert.Equal(t, sid.String(), cookies[0].Value)
+		assert.WithinDuration(t, time.Now().Add(models.PersistentSessionLifetime), cookies[0].Expires, time.Minute)
+		assert.Equal(t, http.SameSiteLaxMode, cookies[0].SameSite)
+
+		_, sess, err = store.GetUserBySession(ctx, sid)
+		require.NoError(t, err)
+		require.NotNil(t, sess)
+		assert.WithinDuration(t, time.Now().Add(models.PersistentSessionLifetime), sess.ExpiresAt, time.Minute)
+
+		// The next request is inside the daily window, so nothing is re-sent.
+		assert.Empty(t, getUser(t, cookie, nil))
+
+		// Behind a TLS terminating proxy the refreshed cookie is Secure.
+		require.NoError(t, store.RefreshSession(ctx, sid, time.Now().Add(29*24*time.Hour)))
+		cookies = getUser(t, cookie, map[string]string{"X-Forwarded-Proto": "https"})
+		require.Len(t, cookies, 1)
+		assert.True(t, cookies[0].Secure)
+	})
 }
