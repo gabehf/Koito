@@ -8,6 +8,7 @@ interface Props {
   size: "sm" | "md" | "lg";
   link: string;
   title: ReactNode;
+  titleClassName?: string;
   alt: string;
   subtitle?: ReactNode;
   meta?: ReactNode;
@@ -69,6 +70,7 @@ export default function MediaItem({
   image,
   size,
   title,
+  titleClassName = "",
   link,
   subtitle,
   meta,
@@ -87,11 +89,13 @@ export default function MediaItem({
         {sizeToImage(size, image, alt, lazy || false)}
       </Link>
       <div
-        className="flex flex-col items-start"
+        className="flex min-w-0 flex-col items-start"
         style={alignTop ? { marginTop: 6 } : undefined}
       >
-        <Link to={link} style={{ minWidth: sizeToPx(size) }}>
-          <div className="line-clamp-2 wrap-anywhere hover:text-(--color-fg-secondary)">
+        <Link to={link} className="max-w-full">
+          <div
+            className={`line-clamp-2 wrap-anywhere hover:text-(--color-fg-secondary) ${titleClassName}`}
+          >
             {title}
           </div>
         </Link>
@@ -101,7 +105,7 @@ export default function MediaItem({
           </div>
         )}
         {meta !== undefined && (
-          <div className="color-fg-secondary text-[12px] sm:text-[14px]">
+          <div className="color-fg-secondary text-[12px] sm:text-[14px] wrap-anywhere">
             {meta}
           </div>
         )}
@@ -114,6 +118,7 @@ interface SkeletonProps {
   size: "sm" | "md" | "lg";
   subtitle?: boolean;
   meta?: boolean;
+  metaClassName?: string;
   className?: string;
   bgColor?: string;
   alignTop?: boolean;
@@ -123,6 +128,7 @@ export function MediaItemSkeleton({
   size,
   subtitle,
   meta,
+  metaClassName = "",
   className,
   bgColor,
   alignTop,
@@ -142,22 +148,22 @@ export function MediaItemSkeleton({
         style={{ width: px, height: px }}
       />
       <div
-        className="flex flex-col items-start gap-2"
+        className="flex min-w-0 flex-1 flex-col items-start gap-2"
         style={alignTop ? { marginTop: 6 } : undefined}
       >
         <div
-          className={`h-4 ${bgClass} animate-pulse rounded-(--border-radius)`}
+          className={`h-4 max-w-full ${bgClass} animate-pulse rounded-(--border-radius)`}
           style={{ width: titleW }}
         />
         {subtitle && (
           <div
-            className={`h-3 ${bgClass} animate-pulse rounded-(--border-radius)`}
+            className={`h-3 max-w-full ${bgClass} animate-pulse rounded-(--border-radius)`}
             style={{ width: titleW * 0.7 }}
           />
         )}
         {meta && (
           <div
-            className={`h-3 ${bgClass} animate-pulse rounded-(--border-radius)`}
+            className={`h-3 max-w-full ${bgClass} animate-pulse rounded-(--border-radius) ${metaClassName}`}
             style={{ width: titleW * 0.5 }}
           />
         )}

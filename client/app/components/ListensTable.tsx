@@ -22,12 +22,13 @@ export default function ListensTable({
   onDelete,
 }: ListensTableProps) {
   const { user } = useAppContext();
-  const imgColSizeClasses = "py-3 min-w-8 sm:min-w-11";
+  const imgColSizeClasses = "py-3 w-[32px] sm:w-auto sm:min-w-11";
   const imgSize = 32;
-  const timeColClasses = "text-(--color-fg-tertiary) pr-2 sm:pr-4 sm:text-sm";
+  const timeColClasses =
+    "text-(--color-fg-tertiary) w-1/3 sm:w-auto pr-2 sm:pr-4 sm:text-sm";
 
   return (
-    <table className="table border-collapse mt-6 w-full">
+    <table className="table table-fixed sm:table-auto border-collapse mt-6 w-full">
       <tbody>
         {showNP && npData && (
           <tr className="group border-b border-(--color-bg-tertiary) relative last:border-b-0">
@@ -41,7 +42,7 @@ export default function ListensTable({
                 />
               </Link>
             </td>
-            <td className="max-w-0 w-full px-2 py-2">
+            <td className="sm:max-w-0 sm:w-full px-2 py-2 wrap-anywhere">
               <div>
                 {!hideArtists && (
                   <>
@@ -58,9 +59,9 @@ export default function ListensTable({
               </div>
             </td>
             <td className={timeColClasses}>
-              <div className="flex items-center justify-end gap-2 text-end">
-                <div className="h-1.5 w-1.5 rounded-full bg-(--color-primary)" />
-                {"Now Playing"}
+              <div className="text-end sm:flex sm:items-center sm:justify-end sm:gap-2">
+                <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-(--color-primary) me-1 sm:me-0" />
+                <span className="min-w-0 wrap-anywhere">Now Playing</span>
               </div>
             </td>
           </tr>
@@ -79,7 +80,7 @@ export default function ListensTable({
                 />
               </Link>
             </td>
-            <td className="max-w-0 w-full px-2 py-2">
+            <td className="sm:max-w-0 sm:w-full px-2 py-2 wrap-anywhere">
               <div>
                 {!hideArtists && (
                   <>
@@ -96,7 +97,7 @@ export default function ListensTable({
               </div>
             </td>
             <td
-              className={`text-end whitespace-nowrap ${timeColClasses}`}
+              className={`text-end wrap-anywhere sm:whitespace-nowrap ${timeColClasses}`}
               title={new Date(item.time).toString()}
             >
               {timeSince(new Date(item.time))}

@@ -31,9 +31,9 @@ export default function AllTimeStats() {
   return (
     <div>
       <CardHeader>{header}</CardHeader>
-      <div className="flex gap-6">
+      <div className="mt-6 flex flex-wrap gap-x-6 gap-y-4">
         <div>
-          <div className="mt-6">
+          <div>
             <span
               className={numberClasses}
               title={Math.floor(data.minutes_listened / 60) + " hours"}
@@ -56,7 +56,7 @@ export default function AllTimeStats() {
           </div>
         </div>
         <div>
-          <div className="mt-6">
+          <div>
             <span className={numberClasses}>{data.days_active}</span> Days
             Active
           </div>
@@ -93,8 +93,8 @@ export function AllTimeStatsSkeleton() {
   return (
     <div>
       <CardHeader>All time stats</CardHeader>
-      <div className="flex gap-6">
-        <div className="mt-6 flex flex-col gap-2">
+      <div className="mt-6 flex flex-wrap gap-x-6 gap-y-4">
+        <div className="flex flex-col gap-2">
           {barWidths.map((w, i) => (
             <div key={i} className="flex items-center gap-2">
               <div
@@ -108,7 +108,7 @@ export function AllTimeStatsSkeleton() {
             </div>
           ))}
         </div>
-        <div className="mt-6 flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
           {barWidths.map((w, i) => (
             <div key={i} className="flex items-center gap-2">
               <div
