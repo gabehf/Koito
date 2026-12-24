@@ -61,7 +61,7 @@ export default function ActivityGrid({
     return <ActivityGridSkeleton />;
   } else if (isError) {
     return (
-      <div className="w-[350px]">
+      <div className="w-[350px] max-w-full">
         <CardHeader>{header}</CardHeader>
         <p className="error">Error: {error.message}</p>
       </div>
@@ -136,42 +136,49 @@ export default function ActivityGrid({
       : ["Sun", "", "Tue", "", "Thu", "", "Sat"];
 
   return (
-    <div className="flex flex-col items-start">
+    <div className="flex max-w-full flex-col items-start">
       <CardHeader isOffset>{header}</CardHeader>
-      <div className="flex flex-col min-w-[350px] sm:h-[175px] items-center gap-6 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5 card">
-        <div className="flex items-start gap-2">
-          <div className={`grid grid-rows-7 ${CELL_GAP}`}>
+      <div className="flex max-w-full flex-col sm:min-h-[175px] items-center gap-6 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5 card">
+        {/* Leave room for enlarged day labels above and below the first and last rows. */}
+        <div
+          className="relative flex max-w-full items-start gap-2 overflow-x-auto max-[640px]:py-3 min-[640px]:overflow-visible"
+          role="region"
+          aria-label="Activity calendar"
+          tabIndex={width < 640 ? 0 : undefined}
+        >
+          <div className={`grid shrink-0 grid-rows-7 ${CELL_GAP}`}>
             {DAY_LABELS.map((label, i) => (
               <div
                 key={i}
                 className={`${CELL_H} flex items-center justify-end`}
               >
-                <span className="text-[8px] sm:text-[11px] mt-4 leading-none text-(--color-fg-secondary)">
+                <span className="text-[8px] sm:text-[11px] min-[640px]:mt-4 leading-none text-(--color-fg-secondary)">
                   {label}
                 </span>
               </div>
             ))}
           </div>
-          <div className={`w-auto grid grid-flow-col grid-rows-7 ${CELL_GAP}`}>
-            {cells.map((cell) => (
-              <div
-                key={cell.date.toISOString()}
-                className={`${CELL_W} ${CELL_H}`}
-              >
-                {cell.isFuture ? (
-                  <div className={`${CELL_W} ${CELL_H} ${CELL_RADIUS}`} />
-                ) : (
+          <div className={`grid shrink-0 grid-flow-col grid-rows-7 ${CELL_GAP}`}>
+            {cells.map((cell) => {
+              const date = cell.date.toISOString();
+              if (cell.isFuture) {
+                return <div key={date} className={`${CELL_W} ${CELL_H}`} />;
+              }
+
+              const plays = cell.listens === 1 ? "play" : "plays";
+              const label = `${cell.date.toLocaleDateString()} ${cell.listens} ${plays}`;
+
+              return (
+                <div key={date} className={`${CELL_W} ${CELL_H}`}>
+                  <span className="sr-only">{label}</span>
                   <Popup
                     position="top"
                     space={12}
-                    extraClasses="left-2"
-                    inner={`${cell.date.toLocaleDateString()} ${
-                      cell.listens
-                    } plays`}
+                    extraClasses="left-2 wrap-normal"
+                    inner={<span aria-hidden="true">{label}</span>}
                   >
                     <div
                       style={{
-                        display: "inline-block",
                         background:
                           cell.listens > 0
                             ? "var(--color-primary)"
@@ -181,19 +188,19 @@ export default function ActivityGrid({
                             ? getBlendAmount(cell.listens, target)
                             : 1,
                       }}
-                      className={`${CELL_W} ${CELL_H} ${CELL_RADIUS} ${
+                      className={`block min-[640px]:inline-block ${CELL_W} ${CELL_H} ${CELL_RADIUS} ${
                         cell.listens > 0
                           ? ""
                           : "border-[1px] border-(--color-bg-tertiary)"
                       }`}
                     />
                   </Popup>
-                )}
-              </div>
-            ))}
+                </div>
+              );
+            })}
           </div>
         </div>
-        <div className="flex justify-around w-full">
+        <div className="flex w-full flex-wrap justify-around gap-x-2 gap-y-1">
           <div className="text-[11px] color-fg-secondary">
             Streak ·{" "}
             <span className="text-(--color-primary)">{data.streak}</span>
@@ -231,11 +238,14 @@ function ActivityGridSkeleton() {
   const width = useWindowWidth();
 
   return (
-    <div className="flex flex-col items-start">
+    <div className="flex max-w-full flex-col items-start">
       <CardHeader isOffset>{header}</CardHeader>
-      <div className="flex flex-col items-center gap-5 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5 card">
-        <div className="flex items-start gap-2">
-          <div className={`grid grid-rows-7 ${CELL_GAP}`}>
+      <div
+        className="flex max-w-full flex-col items-center gap-5 pt-4 sm:pt-6 px-4 sm:px-7 pb-4 sm:pb-5 card"
+        aria-hidden="true"
+      >
+        <div className="flex max-w-full items-start gap-2 overflow-x-clip">
+          <div className={`grid shrink-0 grid-rows-7 ${CELL_GAP}`}>
             {DAY_LABELS.map((label, i) => (
               <div
                 key={i}
@@ -248,7 +258,7 @@ function ActivityGridSkeleton() {
             ))}
           </div>
           <div
-            className={`w-auto grid grid-flow-col grid-rows-7 mt-2.5 ${CELL_GAP}`}
+            className={`grid shrink-0 grid-flow-col grid-rows-7 mt-2.5 ${CELL_GAP}`}
           >
             {Array.from({
               length: NUM_WEEKS * 7 - (width <= 640 ? 10 * 7 : 0),
@@ -262,7 +272,7 @@ function ActivityGridSkeleton() {
         </div>
         <div className="flex justify-around w-full">
           {/*<div className="w-24 h-3 bg animate-pulse rounded-(--border-radius)" />*/}
-          <div className="flex items-center gap-2">
+          <div className="flex max-w-full items-center gap-2">
             <div className="w-16 h-3 bg animate-pulse rounded-(--border-radius)" />
             <div className="grid grid-cols-5 gap-1">
               {Array.from({ length: 5 }).map((_, i) => (

@@ -19,18 +19,18 @@ export default function Rewind(props: Props) {
     return <p>Not enough data exists to create a Rewind for this period :(</p>;
   }
   return (
-    <div className="flex flex-col gap-7 card pt-4 sm:pt-6 pb-8 sm:pb-12 px-4 sm:px-8 min-w-[350px]">
-      <div className="w-full text-start shrink-0 sm:ml-6">
+    <div className="flex w-full min-w-0 flex-col gap-7 card pt-4 sm:pt-6 pb-8 sm:pb-12 px-4 sm:px-8">
+      <div className="w-full text-start shrink-0 sm:pl-6">
         <span
           className="
-            relative inline-block
+            relative inline-block max-w-full
             text-2xl md:text-4xl font-semibold
           "
         >
           <span
             className="
-              absolute inset-0
-              sm:-translate-x-6 translate-y-9 sm:translate-y-11
+              absolute inset-x-0 bottom-0
+              sm:-translate-x-6
               bg-(--color-primary)
               z-0
               h-0.5
