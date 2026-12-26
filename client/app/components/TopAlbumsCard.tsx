@@ -30,10 +30,10 @@ export default function TopAlbumsCard({ period }: Props) {
   const header = "Top albums";
 
   if (isPending) {
-    return <TopCardSkeleton header={header} numItems={numItems} />;
+    return <TopCardSkeleton header={header} numItems={numItems} showArtist />;
   } else if (isError) {
     return (
-      <div className="w-[350px]">
+      <div className="w-[350px] max-w-full">
         <CardHeader to={`/chart/top/albums?period=${period}`} isOffset>
           {header}
         </CardHeader>
@@ -44,7 +44,7 @@ export default function TopAlbumsCard({ period }: Props) {
 
   if (!data.items[0]) {
     return (
-      <div className="w-[350px]">
+      <div className="w-[350px] max-w-full">
         <CardHeader to={`/chart/top/albums?period=${period}`} isOffset>
           {header}
         </CardHeader>
@@ -54,11 +54,11 @@ export default function TopAlbumsCard({ period }: Props) {
   }
 
   return (
-    <div>
+    <div className="w-[350px] max-w-full">
       <CardHeader to={`/chart/top/albums?period=${period}`} isOffset>
         {header}
       </CardHeader>
-      <div className="max-w-[350px] card">
+      <div className="card">
         <div className="relative">
           <img
             src={data.items[0]?.item.image?.xl}
@@ -72,7 +72,7 @@ export default function TopAlbumsCard({ period }: Props) {
             alt={data.items[0]?.item.title}
           />
           <div
-            className="absolute inset-0 bg-linear-to-t"
+            className="absolute inset-0 bg-linear-to-t max-[380px]:hidden"
             style={{
               // eased with https://larsenwork.com/easing-gradients/
               backgroundImage: `linear-gradient(to top,
@@ -92,7 +92,7 @@ export default function TopAlbumsCard({ period }: Props) {
               borderRadius: "var(--border-radius) var(--border-radius) 0 0",
             }}
           />
-          <div className="absolute bottom-8 left-5">
+          <div className="px-5 pt-2 pb-6 min-[380px]:absolute min-[380px]:inset-x-5 min-[380px]:bottom-8 min-[380px]:p-0">
             <Link to={`/album/${data.items[0].item.id}`} className="">
               <h5 className="text-3xl font-semibold line-clamp-3 wrap-anywhere text-shadow-lg">
                 {data.items[0]?.item.title}
@@ -115,7 +115,7 @@ export default function TopAlbumsCard({ period }: Props) {
         <div className="flex flex-col items-start">
           {data.items.slice(1).map((i) => (
             <div
-              className="px-6 pb-6"
+              className="max-w-full px-4 sm:px-6 pb-6"
               key={`top_albums_card_${i.rank}_${i.item.title}`}
             >
               <MediaItem

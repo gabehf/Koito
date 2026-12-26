@@ -14,6 +14,7 @@ interface Props {
   period: string;
   className?: string;
   showSeeMore?: boolean;
+  compactRows?: boolean;
   artistId?: Number;
   albumId?: Number;
 }
@@ -41,13 +42,19 @@ const TopTracks = (props: Props) => {
   });
 
   const header = "Top tracks";
+  const listClasses = props.compactRows ? "mt-7 @container/top-tracks" : "mt-7";
 
   if (isPending) {
     return (
       <div className={props.className}>
         <CardHeader isOffset>{header}</CardHeader>
-        <div className="mt-7">
-          <TopItemListSkeleton count={props.limit} ranked type="track" />
+        <div className={listClasses}>
+          <TopItemListSkeleton
+            count={props.limit}
+            ranked
+            type="track"
+            compactRows={props.compactRows}
+          />
         </div>
       </div>
     );
@@ -89,7 +96,7 @@ const TopTracks = (props: Props) => {
       >
         {header}
       </CardHeader>
-      <div className="mt-7">
+      <div className={listClasses}>
         <TopItemList
           ranked
           type="track"
@@ -97,6 +104,7 @@ const TopTracks = (props: Props) => {
           separators
           slug={slug}
           showSeeMore={props.showSeeMore}
+          compactRows={props.compactRows}
         />
       </div>
     </div>

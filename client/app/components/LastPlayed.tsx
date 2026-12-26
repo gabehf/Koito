@@ -152,7 +152,7 @@ export function LastPlaysSkeleton({ limit }: LastPlaysSkeleton) {
             <div className="w-10 h-10 shrink-0 bg-secondary animate-pulse rounded-(--border-radius)" />
             {/* Track + artist */}
             <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-              <div className="h-3.5 w-40 bg-secondary animate-pulse rounded-(--border-radius)" />
+              <div className="h-3.5 w-40 max-w-full bg-secondary animate-pulse rounded-(--border-radius)" />
             </div>
             {/* Timestamp */}
             <div className="h-3 w-16 shrink-0 bg-secondary animate-pulse rounded-(--border-radius)" />

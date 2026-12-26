@@ -11,6 +11,10 @@ import {
 
 type Item = Album | Track | Artist;
 
+const compactOnly = "hidden @max-[380px]/top-tracks:block";
+const hideInCompact = "@max-[380px]/top-tracks:hidden";
+const compactMediaPadding = "@max-[380px]/top-tracks:pr-0";
+
 interface Props<T extends Ranked<Item>> {
   data: PaginatedResponse<T>;
   slug: string;
@@ -20,6 +24,7 @@ interface Props<T extends Ranked<Item>> {
   type: "album" | "track" | "artist";
   className?: string;
   showSeeMore?: boolean;
+  compactRows?: boolean;
 }
 export default function TopItemList<T extends Ranked<Item>>({
   data,
@@ -30,10 +35,11 @@ export default function TopItemList<T extends Ranked<Item>>({
   className,
   ranked,
   showSeeMore,
+  compactRows,
 }: Props<T>) {
   if (startIndex) data.items.splice(0, startIndex - 1);
   return (
-    <div className={`flex flex-col gap-1 ${className} min-w-[200px]`}>
+    <div className={`flex flex-col gap-1 ${className} min-w-[min(200px,100%)]`}>
       {data.items.map((item, index) => (
         <div
           key={`${type}-${item.item.id}`}
@@ -45,6 +51,7 @@ export default function TopItemList<T extends Ranked<Item>>({
             rank={item.rank}
             item={item.item}
             type={type}
+            compactRows={compactRows}
           />
           {separators && index !== data.items.length - 1 && (
             <div className="border-b border-(--color-bg-tertiary) mt-2" />
@@ -70,11 +77,13 @@ function ItemCard({
   type,
   rank,
   ranked,
+  compactRows,
 }: {
   item: Item;
   type: "album" | "track" | "artist";
   rank: number;
   ranked?: boolean;
+  compactRows?: boolean;
 }) {
   const isAlbum = type === "album";
   const isArtist = type === "artist";
@@ -89,6 +98,7 @@ function ItemCard({
   ) : !isArtist ? (
     <ArtistLinks artists={typedItem.artists} />
   ) : undefined;
+  const plays = `${typedItem.listen_count} plays`;
 
   return (
     <table className="table-fixed w-full sm:text-[15px] text-[13px] border-collapse">
@@ -103,21 +113,38 @@ function ItemCard({
               </div>
             </td>
           )}
-          <td className="max-w-0 w-full pr-3 py-1">
+          <td
+            className={`max-w-0 w-full pr-3 py-1 ${compactRows ? compactMediaPadding : ""}`}
+          >
             <MediaItem
               className="gap-2"
               image={typedItem.image}
               link={`/${type}/${typedItem.id}`}
               size="sm"
               title={isArtist ? typedItem.name : typedItem.title}
+              titleClassName={
+                compactRows ? "@max-[380px]/top-tracks:line-clamp-none" : undefined
+              }
               alt={isArtist ? typedItem.name : typedItem.title}
-              meta={meta}
+              meta={
+                compactRows ? (
+                  <>
+                    {meta}{" "}
+                    <span className="hidden max-w-full text-[13px] sm:text-[15px] @max-[380px]/top-tracks:inline-block">
+                      <span aria-hidden="true">· </span>
+                      {plays}
+                    </span>
+                  </>
+                ) : (
+                  meta
+                )
+              }
               lazy
             />
           </td>
-          <td className="w-[75px]">
+          <td className={`w-[75px] ${compactRows ? hideInCompact : ""}`}>
             <div className="color-fg-secondary text-end">
-              {typedItem.listen_count} plays
+              {plays}
             </div>
           </td>
         </tr>
@@ -132,6 +159,7 @@ interface SkeletonProps {
   separators?: boolean;
   type: "album" | "track" | "artist";
   className?: string;
+  compactRows?: boolean;
 }
 
 export function TopItemListSkeleton({
@@ -139,28 +167,32 @@ export function TopItemListSkeleton({
   ranked,
   type,
   className,
+  compactRows,
 }: SkeletonProps) {
   return (
-    <div className={`flex flex-col gap-1 ${className} min-w-[350px]`}>
+    <div className={`flex flex-col gap-1 ${className} min-w-[min(350px,100%)]`}>
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} style={{ fontSize: 12 }} className="mb-3">
-          <table className="sm:text-[15px] text-[13px] border-collapse">
+          <table className="w-full table-fixed sm:text-[15px] text-[13px] border-collapse">
             <tbody>
               <tr>
                 {ranked && (
-                  <td className="pr-3">
+                  <td className="w-8 pr-3">
                     <div className="w-5 h-3 bg-secondary animate-pulse rounded-(--border-radius)" />
                   </td>
                 )}
-                <td className="pr-3 py-1 w-full">
+                <td
+                  className={`pr-3 py-1 ${compactRows ? compactMediaPadding : ""}`}
+                >
                   <MediaItemSkeleton
                     size="sm"
                     className="gap-2"
                     subtitle={type === "track"}
-                    meta={type === "album"}
+                    meta={type === "album" || compactRows}
+                    metaClassName={compactRows ? compactOnly : undefined}
                   />
                 </td>
-                <td className="min-w-[75px]">
+                <td className={`w-[75px] ${compactRows ? hideInCompact : ""}`}>
                   <div className="flex justify-end">
                     <div className="w-14 h-3 bg-secondary animate-pulse rounded-(--border-radius)" />
                   </div>

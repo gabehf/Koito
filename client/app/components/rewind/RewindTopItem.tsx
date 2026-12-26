@@ -29,31 +29,34 @@ export function RewindTopItem<
 
   return (
     <div className="flex flex-col sm:flex-row gap-5">
-      <div className="rewind-top-item-image min-w-[210px]">
-        <Image size={210} src={imageSrc} alt={title} />
+      <div className="aspect-square w-full max-w-[210px] shrink-0">
+        <Image
+          size={210}
+          src={imageSrc}
+          alt={title}
+          className="max-h-full object-contain"
+        />
       </div>
 
-      <div className="flex flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1">
         <h5 className="-mb-1 uppercase text-(--color-fg-secondary)">{title}</h5>
 
-        <div className="flex items-center gap-2">
-          <div className="flex flex-col items-start mb-2">
-            <h5
-              className={`${titlesizeclass} font-semibold mb-2 mt-2 max-w-100 wrap-normal`}
-            >
-              {getLabel(top.item)}
-            </h5>
-            <span className="text-(--color-fg-secondary) -mt-2 text-sm">
-              {`${top.item.listen_count} plays`}
-              {includeTime
-                ? ` (${Math.floor(top.item.time_listened / 60)} minutes)`
-                : ``}
-            </span>
-          </div>
+        <div className="mb-2 flex flex-col items-start">
+          <h5
+            className={`${titlesizeclass} font-semibold mb-2 mt-2 max-w-100`}
+          >
+            {getLabel(top.item)}
+          </h5>
+          <span className="text-(--color-fg-secondary) -mt-2 text-sm">
+            {`${top.item.listen_count} plays`}
+            {includeTime
+              ? ` (${Math.floor(top.item.time_listened / 60)} minutes)`
+              : ``}
+          </span>
         </div>
 
         {rest.map((e) => (
-          <div key={e.item.id} className="text-sm max-w-90 wrap-normal">
+          <div key={e.item.id} className="text-sm max-w-90">
             {getLabel(e.item)}
             <span className="text-(--color-fg-secondary)">
               {` - ${e.item.listen_count} plays`}
