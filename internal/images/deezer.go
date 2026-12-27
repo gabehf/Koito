@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode"
 
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 	"github.com/gabehf/koito/queue"
+	"golang.org/x/text/unicode/norm"
 )
 
 type DeezerClient struct {
@@ -192,14 +194,29 @@ func (c *DeezerClient) GetAlbumImages(ctx context.Context, artists []string, alb
 // matchDeezerAlbum returns the cover of the first album titled album by one of artists.
 func matchDeezerAlbum(albums []DeezerAlbum, artists []string, album string) string {
 	for _, v := range albums {
-		if !strings.EqualFold(v.Title, album) {
+		if !equalFoldAccents(v.Title, album) {
 			continue
 		}
 		for _, artist := range artists {
-			if strings.EqualFold(v.Artist.Name, artist) {
+			if equalFoldAccents(v.Artist.Name, artist) {
 				return v.CoverXL
 			}
 		}
 	}
 	return ""
+}
+
+// equalFoldAccents is strings.EqualFold ignoring accents, as Deezer often drops them
+// ("Bütcher" is "Butcher" there).
+func equalFoldAccents(a, b string) bool {
+	return strings.EqualFold(stripAccents(a), stripAccents(b))
+}
+
+func stripAccents(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(s))
 }
