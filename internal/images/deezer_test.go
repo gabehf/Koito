@@ -66,6 +66,12 @@ func TestGetAlbumImages(t *testing.T) {
 			want:    "meltt.jpg",
 		},
 		{
+			name:    "keeps marks that make a different Japanese letter",
+			artists: []string{"ハハ"},
+			results: map[string][]DeezerAlbum{"ハハ Pathways": {album("Pathways", "パパ", "other.jpg")}},
+			want:    "",
+		},
+		{
 			name:    "matches any artist, ignoring case",
 			artists: []string{"Someone Else", "meltt"},
 			results: map[string][]DeezerAlbum{"meltt Pathways": {album("PATHWAYS", "Meltt", "meltt.jpg")}},

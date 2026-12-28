@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"unicode"
 
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
@@ -212,9 +211,11 @@ func equalFoldAccents(a, b string) bool {
 	return strings.EqualFold(stripAccents(a), stripAccents(b))
 }
 
+// stripAccents only removes the general combining marks (U+0300 to U+036F). Marks of other scripts
+// can make a different letter, such as the one that turns Japanese "ハ" (ha) into "パ" (pa).
 func stripAccents(s string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.Is(unicode.Mn, r) {
+		if r >= 0x0300 && r <= 0x036F {
 			return -1
 		}
 		return r
