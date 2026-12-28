@@ -7,6 +7,7 @@ import (
 
 	"github.com/gabehf/koito/internal/catalog"
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/db/sqlite"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -1049,4 +1050,83 @@ func TestSubmitListen_MusicBrainzUnreachableMBIDMappings(t *testing.T) {
     )`, artist2MbzID)
 	require.NoError(t, err)
 	assert.True(t, exists, "expected artist to have correct musicbrainz id")
+}
+
+func TestSubmitListen_MatchSecondaryAliases(t *testing.T) {
+	ctx := context.Background()
+
+	submit := func(t *testing.T, store *sqlite.Sqlite, artist, album, track string) {
+		t.Helper()
+		err := catalog.SubmitListen(ctx, store, catalog.SubmitListenOpts{
+			MbzCaller:    &mbz.MbzErrorCaller{},
+			ArtistNames:  []string{artist},
+			Artist:       artist,
+			TrackTitle:   track,
+			ReleaseTitle: album,
+			Time:         time.Now(),
+			UserID:       1,
+		})
+		require.NoError(t, err)
+	}
+	count := func(t *testing.T, store *sqlite.Sqlite, query string, args ...any) int {
+		t.Helper()
+		n, err := store.Count(query, args...)
+		require.NoError(t, err)
+		return n
+	}
+
+	t.Run("renamed album", func(t *testing.T) {
+		store := newTestDB()
+		setupTestDataSansMbzIDs(store, t)
+		require.NoError(t, store.SaveAlbumAliases(ctx, 1, []string{"AG! Calling (Deluxe)"}, "Manual"))
+		require.NoError(t, store.SetPrimaryAlbumAlias(ctx, 1, "AG! Calling (Deluxe)"))
+
+		submit(t, store, "ATARASHII GAKKO!", "AG! Calling", "Tokyo Calling")
+
+		assert.Equal(t, 1, count(t, store, `SELECT COUNT(*) FROM releases`), "expected no duplicate album")
+		assert.Equal(t, 1, count(t, store, `SELECT COUNT(*) FROM tracks`), "expected no duplicate track")
+		assert.Equal(t, 1, count(t, store, `SELECT COUNT(*) FROM listens WHERE track_id = 1`))
+	})
+
+	t.Run("renamed track", func(t *testing.T) {
+		store := newTestDB()
+		setupTestDataSansMbzIDs(store, t)
+		require.NoError(t, store.SaveTrackAliases(ctx, 1, []string{"Tokyo Calling (Remastered)"}, "Manual"))
+		require.NoError(t, store.SetPrimaryTrackAlias(ctx, 1, "Tokyo Calling (Remastered)"))
+
+		submit(t, store, "ATARASHII GAKKO!", "AG! Calling", "Tokyo Calling")
+
+		assert.Equal(t, 1, count(t, store, `SELECT COUNT(*) FROM tracks`), "expected no duplicate track")
+		assert.Equal(t, 1, count(t, store, `SELECT COUNT(*) FROM listens WHERE track_id = 1`))
+	})
+
+	t.Run("primary title wins over another item's alias", func(t *testing.T) {
+		store := newTestDB()
+		setupTestDataSansMbzIDs(store, t)
+		// a second album and track, created after the first, whose titles are aliases of the first
+		submit(t, store, "ATARASHII GAKKO!", "SNACKTIME", "Free Your Mind")
+		submit(t, store, "ATARASHII GAKKO!", "AG! Calling", "Otona Blue")
+		require.NoError(t, store.SaveAlbumAliases(ctx, 1, []string{"SNACKTIME"}, "Manual"))
+		require.NoError(t, store.SaveTrackAliases(ctx, 1, []string{"Otona Blue"}, "Manual"))
+
+		submit(t, store, "ATARASHII GAKKO!", "SNACKTIME", "Pineapple Kryptonite")
+		submit(t, store, "ATARASHII GAKKO!", "AG! Calling", "Otona Blue")
+
+		assert.Equal(t, 2, count(t, store, `
+			SELECT COUNT(*) FROM tracks t
+			JOIN releases_with_title r ON r.id = t.release_id
+			WHERE r.title = 'SNACKTIME'`), "expected the album titled SNACKTIME to be used")
+		assert.Equal(t, 0, count(t, store, `SELECT COUNT(*) FROM listens WHERE track_id = 1`),
+			"expected the track titled Otona Blue to be used")
+	})
+
+	t.Run("alias of another artist's album", func(t *testing.T) {
+		store := newTestDB()
+		setupTestDataSansMbzIDs(store, t)
+		require.NoError(t, store.SaveAlbumAliases(ctx, 1, []string{"Greatest Hits"}, "Manual"))
+
+		submit(t, store, "Queen", "Greatest Hits", "Killer Queen")
+
+		assert.Equal(t, 2, count(t, store, `SELECT COUNT(*) FROM releases`), "expected a separate album")
+	})
 }
