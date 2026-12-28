@@ -14,6 +14,7 @@ import (
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 	"github.com/gabehf/koito/queue"
+	"golang.org/x/text/unicode/norm"
 )
 
 type DeezerClient struct {
@@ -26,11 +27,15 @@ type DeezerAlbumResponse struct {
 	Data []DeezerAlbum `json:"data"`
 }
 type DeezerAlbum struct {
-	Title    string `json:"title"`
-	CoverXL  string `json:"cover_xl"`
-	CoverSm  string `json:"cover_small"`
-	CoverMd  string `json:"cover_medium"`
-	CoverBig string `json:"cover_big"`
+	Title    string            `json:"title"`
+	Artist   DeezerAlbumArtist `json:"artist"`
+	CoverXL  string            `json:"cover_xl"`
+	CoverSm  string            `json:"cover_small"`
+	CoverMd  string            `json:"cover_medium"`
+	CoverBig string            `json:"cover_big"`
+}
+type DeezerAlbumArtist struct {
+	Name string `json:"name"`
 }
 type DeezerArtistResponse struct {
 	Data []DeezerArtist `json:"data"`
@@ -88,7 +93,7 @@ func (c *DeezerClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 
 func (c *DeezerClient) getEntity(ctx context.Context, endpoint string, result any) error {
 	l := logger.FromContext(ctx)
-	url := deezerBaseUrl + endpoint
+	url := c.url + endpoint
 	l.Debug().Msgf("Sending request to ImageSrc: GET %s", url)
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -160,37 +165,59 @@ func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (s
 
 func (c *DeezerClient) GetAlbumImages(ctx context.Context, artists []string, album string) (string, error) {
 	l := logger.FromContext(ctx)
-	resp := new(DeezerAlbumResponse)
 	l.Debug().Msgf("Finding album image for %s from artist(s) %v", album, artists)
-	// try to find artist + album match for all artists
-	for _, alias := range artists {
-		err := c.getEntity(ctx, fmt.Sprintf(albumImageEndpoint, url.QueryEscape(fmt.Sprintf("artist:\"%s\"album:\"%s\"", alias, album))), resp)
+
+	// Deezer's field filters (artist:"..." album:"...") miss many albums, so search with a plain
+	// query. Only an album whose title and artist both match is used, as many albums share a title.
+	queries := make([]string, 0, len(artists)+1)
+	for _, artist := range artists {
+		queries = append(queries, artist+" "+album)
+	}
+	queries = append(queries, album)
+
+	for _, q := range queries {
+		resp := new(DeezerAlbumResponse)
+		err := c.getEntity(ctx, fmt.Sprintf(albumImageEndpoint, url.QueryEscape(q)), resp)
 		if err != nil {
 			return "", fmt.Errorf("GetAlbumImages: %w", err)
 		}
-		if len(resp.Data) > 0 {
-			for _, v := range resp.Data {
-				if strings.EqualFold(v.Title, album) {
-					img := v.CoverXL
-					l.Debug().Msgf("Found album images for %s: %v", album, img)
-					return img, nil
-				}
-			}
-		}
-	}
-
-	// if none are found, try to find an album just by album title
-	err := c.getEntity(ctx, fmt.Sprintf(albumImageEndpoint, url.QueryEscape(fmt.Sprintf("%s", album))), resp)
-	if err != nil {
-		return "", fmt.Errorf("GetAlbumImages: %w", err)
-	}
-	for _, v := range resp.Data {
-		if strings.EqualFold(v.Title, album) {
-			img := v.CoverXL
+		if img := matchDeezerAlbum(resp.Data, artists, album); img != "" {
 			l.Debug().Msgf("Found album images for %s: %v", album, img)
 			return img, nil
 		}
 	}
 
 	return "", errors.New("GetAlbumImages: album image not found")
+}
+
+// matchDeezerAlbum returns the cover of the first album titled album by one of artists.
+func matchDeezerAlbum(albums []DeezerAlbum, artists []string, album string) string {
+	for _, v := range albums {
+		if !equalFoldAccents(v.Title, album) {
+			continue
+		}
+		for _, artist := range artists {
+			if equalFoldAccents(v.Artist.Name, artist) {
+				return v.CoverXL
+			}
+		}
+	}
+	return ""
+}
+
+// equalFoldAccents is strings.EqualFold ignoring accents, as Deezer often drops them
+// ("Bütcher" is "Butcher" there).
+func equalFoldAccents(a, b string) bool {
+	return strings.EqualFold(stripAccents(a), stripAccents(b))
+}
+
+// stripAccents only removes the general combining marks (U+0300 to U+036F). Marks of other scripts
+// can make a different letter, such as the one that turns Japanese "ハ" (ha) into "パ" (pa).
+func stripAccents(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 0x0300 && r <= 0x036F {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(s))
 }
