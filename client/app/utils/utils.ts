@@ -148,11 +148,20 @@ function blendColors(hex1: string, hex2: string, t: number): string {
   return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 }
 
+function formatNumber(number: number) {
+  const language = navigator.language;
+  const formatter = new Intl.NumberFormat(language);
+  const formattedNumber = formatter.format(number);
+
+  return formattedNumber;
+}
+
 export {
   hexToHSL,
   timeListenedString,
   getRewindYear,
   getRewindParams,
   blendColors,
+  formatNumber
 };
 export type { hsl };

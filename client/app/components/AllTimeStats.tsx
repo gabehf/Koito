@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch, type Stats } from "api/api";
 import CardHeader from "./primitives/CardHeader";
+import { formatNumber } from "~/utils/utils";
 
 const getStats = (period: string) =>
   apiFetch<Stats>("/apis/web/v1/stats", { period });
@@ -38,47 +39,47 @@ export default function AllTimeStats() {
               className={numberClasses}
               title={Math.floor(data.minutes_listened / 60) + " hours"}
             >
-              {data.minutes_listened}
+              {formatNumber(data.minutes_listened)}
             </span>{" "}
             Minutes
           </div>
           <div>
-            <span className={numberClasses}>{data.listen_count}</span> Plays
+            <span className={numberClasses}>{formatNumber(data.listen_count)}</span> Plays
           </div>
           <div>
-            <span className={numberClasses}>{data.track_count}</span> Tracks
+            <span className={numberClasses}>{formatNumber(data.track_count)}</span> Tracks
           </div>
           <div>
-            <span className={numberClasses}>{data.album_count}</span> Albums
+            <span className={numberClasses}>{formatNumber(data.album_count)}</span> Albums
           </div>
           <div>
-            <span className={numberClasses}>{data.artist_count}</span> Artists
+            <span className={numberClasses}>{formatNumber(data.artist_count)}</span> Artists
           </div>
         </div>
         <div>
           <div className="mt-6">
-            <span className={numberClasses}>{data.days_active}</span> Days
+            <span className={numberClasses}>{formatNumber(data.days_active)}</span> Days
             Active
           </div>
           <div>
-            <span className={numberClasses}>{data.longest_streak}</span> Longest
+            <span className={numberClasses}>{formatNumber(data.longest_streak)}</span> Longest
             Streak
           </div>
           <div>
             <span className={numberClasses}>
-              {data.avg_daily_plays.toFixed(1)}
+              {formatNumber(data.avg_daily_plays.toFixed(1))}
             </span>{" "}
             Avg. Daily Plays
           </div>
           <div>
             <span className={numberClasses}>
-              {data.tracks_per_artist.toFixed(1)}
+              {formatNumber(data.tracks_per_artist.toFixed(1))}
             </span>{" "}
             Avg. Tracks / Artist
           </div>
           <div>
             <span className={numberClasses}>
-              {data.albums_per_artist.toFixed(1)}
+              {formatNumber(data.albums_per_artist.toFixed(1))}
             </span>{" "}
             Avg. Albums / Artist
           </div>
