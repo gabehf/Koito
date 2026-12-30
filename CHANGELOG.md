@@ -285,6 +285,213 @@ Please continue to use Koito and contribute to the project! Thanks~!! 🙇‍♀
 - fix: improve matching with identically named albums by @gabehf in #126
 - fix: ui fixes and koito import time config fix by @gabehf in #128
 
+## [v0.0.15] - 2026-01-01
+
+### Added
+
+- feat: Rewind by @gabehf in #116
+- feat: Add unix timestamp date range parameters by @FoxxMD in #98
+- feat: config to gate all statistics behind login by @gabehf in #99
+- feat: Add ability to set primary tracks for artists
+
+### Changed
+
+- Improved error handling on the client
+- Moved listen time statistics to show minutes instead of hours
+- Re-ordered All Time Stats
+- Replaced "Asuka" theme with "Rosebud"
+
+## [v0.0.14] - 2025-11-20
+
+### Added
+
+- Added configuration option to set a default theme. (#42)
+- Added "Now Playing" to the home page's "Last Played" section. (#33)
+- Added configuration options to allow for image fetching from a subsonic-compatible music server. (#29)
+- Added configuration option to define custom regex separators for artists. (#19)
+
+### Changed
+
+- Artist, artist, and track pages now show the date of first listen. (#68)
+- Reworked theme system to improve stability. (#75)
+- Artists that are listed first in scrobbles are now assumed to be the primary artist. (#80)
+
+## [v0.0.13] - 2025-07-26
+
+### Added
+
+- Track durations will now be updated using MusicBrainz data where possible, if the duration was not provided by the request. (#27)
+- You can now search and merge items by their ID! Just preface the id with id:. E.g. id:123 (#26)
+- Hovering over any "hours listened" statistic will now also show the minutes listened.
+- An experiemental ARM docker image has been added. (#51)
+
+### Changed
+
+- Migrations are now embedded to allow for a community AUR package. (#37)
+
+### Fixed
+
+- Navigating from one page directly to another and then changing the image via drag-and-drop now works as expected. (#25)
+- Fixed a bug that caused updated usernames with uppercase letters to create login failures.
+
+## [v0.0.12] - 
+
+### Added
+
+### Changed
+
+### Fixed
+
+## [v0.0.11] - 
+
+### Added
+
+### Changed
+
+### Fixed
+
+## [v0.0.10] - 2025-06-18
+
+### Highlights
+
+#### Support for custom themes!
+
+You can now define a custom theme in the appearance menu which will be applied on "Submit", as well as saved in your browser's local storage so it stays applied.
+
+#### Support for native exports and imports!
+
+Koito now has its own export format, which it can use to import data that includes images and aliases already, making native imports much faster than regular imports. Of course this only matters if you have to keep multiple Koito servers in sync like me, but it's still cool I guess.
+
+### Added
+
+- Support for custom themes added
+- Allow loading environment variables from files using the _FILE suffix (from #20)
+- All activity grids (calendar heatmaps) are now configurable
+- Native import and export
+
+### Changed
+
+- The activity grid on the home page is now configurable
+- Adjusted colors for the "Yuu" theme
+- Themes now have a single source of truth in themes.css.ts (fixes #15)
+- Configurable activity grids now have a re-styled, collapsible menu
+- The year option for activity grids has been removed
+
+### Fixed
+
+- Sub-second precision is stripped from incoming listens to ensure they can be deleted reliably (fixes #17)
+- Top items are now sorted by id for stability
+- Clear input when closing edit modal
+- Use correct request body for create and delete alias requests (fixes #22)
+
+## [v0.0.9] - 2025-06-17
+
+### Fixed
+
+- Sub-second precision is stripped from incoming listens to ensure they can be deleted reliably
+
+## [v0.0.8] - 2025-06-17
+
+### Added
+
+- An album artist can now be set as primary so that they are shown as the album artist in the top albums list
+- Add KOITO_FETCH_IMAGES_DURING_IMPORT to config reference
+
+### Changed
+
+- Show a few more items under "Last Played" on the home page
+- Importing is now 4-5x faster
+- Improved logging and error traces in logs
+
+### Fixed
+
+- Merge selections now function correctly when selecting an item while another is selected
+- Use anchor tags for top tracks and top albums
+- UI fixes
+
+## [v0.0.7] - 2025-06-16
+
+### Fixed
+
+- Login form now correctly handles special characters
+- Update User form now correctly handles special characters
+- Delete Listen button is now hidden when not logged in
+
+## [v0.0.6] - 2025-06-16
+
+### Added
+
+- Albums can now be marked as Various Artists
+
+### Fixed
+
+- Artists will now be correctly associated with merged items (fixes #8)
+
+## [v0.0.5] - 2025-06-16
+
+### Added
+
+- Artist MusicBrainz IDs will now be mapped during ListenBrainz and LastFM imports, even when MusicBrainz is disabled
+- Merges now support replacing images for artists and albums
+- Time listened per item is now displayed on the item page, below the total play count
+- More reliable artist MusicBrainz ID mapping when scrobbling
+
+### Changed
+
+- Bump go version to 1.24.2
+
+### Fixed
+
+- Token validation now correctly validates case-insensitive authorization scheme (fixes #7)
+
+## [v0.0.4] - 2025-05-15
+
+### Added
+
+- feat: re-download missing images on request
+
+### Changed
+
+- docs: only run workflow when docs are updated
+
+### Fixed
+
+- fix: don't run docker workflow on branch push
+
+## [v0.0.3] - 2025-05-15
+
+### Added
+
+- Delete listens from the UI
+- Better behaved mobile UI
+
+### Changed
+
+- Search now returns 8 items per category instead of 5
+- Refuses a config that changes the MusicBrainz rate limit while using the official MusicBrainz URL
+- Warns when enabling ListenBrainz relay with missing configuration
+
+### Fixed
+
+- Many mobile UI fixes
+
+## [v0.0.2] - 2025-05-15
+
+### Added
+
+- Configurable CORS policy via KOITO_CORS_ALLOWED_ORIGINS
+- A baseline mobile UI
+
+### Changed
+
+- The import source is now saved as the client for the imported listen.
+- Non-sensitive query parameters are logged with requests
+- Koito version number is embedded through tags
+
+### Fixed
+
+- Account update form now works on enter key
+
 [unreleased]: https://github.com/gabehf/Koito/compare/v0.3.3...HEAD
 [v0.3.3]: https://github.com/gabehf/Koito/compare/v0.3.2...v0.3.3
 [v0.3.2]: https://github.com/gabehf/Koito/compare/v0.3.1...v0.3.2
@@ -303,3 +510,17 @@ Please continue to use Koito and contribute to the project! Thanks~!! 🙇‍♀
 [v0.1.2]: https://github.com/gabehf/Koito/compare/0.1.1...v0.1.2
 [v0.1.1]: https://github.com/gabehf/Koito/compare/0.1.0...v0.1.1
 [v0.1.0]: https://github.com/gabehf/Koito/compare/v0.0.15...v0.1.0
+[v0.0.15]: https://github.com/gabehf/Koito/compare/v0.0.14...v0.0.15
+[v0.0.14]: https://github.com/gabehf/Koito/compare/v0.0.13...v0.0.14
+[v0.0.13]: https://github.com/gabehf/Koito/compare/v0.0.12...v0.0.13
+[v0.0.12]: https://github.com/gabehf/Koito/compare/v0.0.11...v0.0.12
+[v0.0.11]: https://github.com/gabehf/Koito/compare/v0.0.10...v0.0.11
+[v0.0.10]: https://github.com/gabehf/Koito/compare/v0.0.9...v0.0.10
+[v0.0.9]: https://github.com/gabehf/Koito/compare/v0.0.8...v0.0.9
+[v0.0.8]: https://github.com/gabehf/Koito/compare/v0.0.7...v0.0.8
+[v0.0.7]: https://github.com/gabehf/Koito/compare/v0.0.6...v0.0.7
+[v0.0.6]: https://github.com/gabehf/Koito/compare/v0.0.5...v0.0.6
+[v0.0.5]: https://github.com/gabehf/Koito/compare/v0.0.4...v0.0.5
+[v0.0.4]: https://github.com/gabehf/Koito/compare/v0.0.3...v0.0.4
+[v0.0.3]: https://github.com/gabehf/Koito/compare/v0.0.2...v0.0.3
+[v0.0.2]: https://github.com/gabehf/Koito/compare/fc9054b78cd03ca8079808ba256c704452f69106...v0.0.2
