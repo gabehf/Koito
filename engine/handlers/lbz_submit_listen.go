@@ -2,8 +2,8 @@ package handlers
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"time"
@@ -73,9 +73,8 @@ type LbzAdditionalInfo struct {
 
 const (
 	maxListensPerRequest = 1000
+	associationTimeout   = 30 * time.Second
 )
-
-var sfGroup singleflight.Group
 
 type submitListenHandlerStore interface {
 	db.ArtistStore
@@ -85,6 +84,7 @@ type submitListenHandlerStore interface {
 }
 
 func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainzCaller) func(w http.ResponseWriter, r *http.Request) {
+	var sfGroup singleflight.Group
 	return func(w http.ResponseWriter, r *http.Request) {
 		l := logger.FromContext(r.Context())
 
@@ -227,11 +227,19 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 				SkipSaveListen:     req.ListenType == ListenTypePlayingNow,
 			}
 
-			_, err, shared := sfGroup.Do(buildCaolescingKey(payload), func() (interface{}, error) {
-				return 0, catalog.SubmitListen(r.Context(), store, opts)
+			result, err, shared := sfGroup.Do(buildCoalescingKey(payload), func() (interface{}, error) {
+				ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), associationTimeout)
+				defer cancel()
+				return catalog.AssociateListen(ctx, store, opts)
 			})
 			if shared {
 				l.Info().Msg("LbzSubmitListenHandler: Duplicate requests detected; results were coalesced")
+			}
+			if err == nil {
+				err = r.Context().Err()
+			}
+			if err == nil {
+				err = catalog.SaveAssociatedListen(r.Context(), store, opts, result.(*catalog.ListenAssociation))
 			}
 			if err != nil {
 				l.Err(err).Msg("LbzSubmitListenHandler: Failed to submit listen")
@@ -315,13 +323,7 @@ func doLbzRelay(requestBytes []byte, l *zerolog.Logger) {
 	}
 }
 
-func buildCaolescingKey(p LbzSubmitListenPayload) string {
-	// the key not including the listen_type introduces the very rare possibility of a playing_now
-	// request taking precedence over a single, meaning that a listen will not be logged when it
-	// should, however that would require a playing_now request to fire a few seconds before a 'single'
-	// of the same track, which should never happen outside of misbehaving clients
-	//
-	// this could be fixed by restructuring the database inserts for idempotency, which would
-	// eliminate the need to coalesce responses, however i'm not gonna do that right now
-	return fmt.Sprintf("%s:%s:%s", p.TrackMeta.ArtistName, p.TrackMeta.TrackName, p.TrackMeta.ReleaseName)
+func buildCoalescingKey(p LbzSubmitListenPayload) string {
+	key, _ := json.Marshal([3]string{p.TrackMeta.ArtistName, p.TrackMeta.TrackName, p.TrackMeta.ReleaseName})
+	return string(key)
 }
