@@ -235,13 +235,55 @@ Thank you to @onespaceman for the update that allows for adding and removing art
 
 - fix: correctly cycle tracks in backfill by @gabehf in #138
 
-## [v] - 
+## [v0.1.2] - 2026-01-14
 
 ### Added
 
+- feat: backfill duration from musicbrainz by @gabehf in #135
+
 ### Changed
 
+- Subsonic URL and parameter config is now tested on startup, and Koito will exit early if the configuration is invalid
+
 ### Fixed
+
+- fix: improved mobile ui for rewind by @gabehf in #133
+- fix: ui tweaks and fixes by @gabehf in #134
+- fix: conditional rendering for information on artist, album, and track pages
+
+## [v0.1.1] - 2026-01-13
+
+### Fixed
+
+- Fixed a bug in the rewind page UI.
+
+## [v0.1.0] - 2026-01-13
+
+This release is the first minor version of Koito! It's been 7 months since I first released this software and I'd like to thank everyone for contributing to the project, be it with code or by posting issues and feature requests. I'm happy with the way the project has been going and I am excited to keep working on Koito and making it the best it can be!
+
+Version v0.1.0 brings you a few updates, including an interest over time graph, improved release and track matching to prevent misattributed listens, and monthly rewinds!
+
+Please continue to use Koito and contribute to the project! Thanks~!! 🙇‍♀️
+
+### Added
+
+- feat: add ranks to top items chart by @gabehf in #122
+- feat: add musicbrainz link where possible by @gabehf in #124
+- feat: add endpoint and ui to update mbz id by @gabehf in #125
+- feat: interest over time graph by @gabehf in #127
+- feat: improve rewind page by @gabehf in #130
+
+### Changed
+
+- chore: transition time ranged queries to timeframe by @gabehf in #117
+
+### Fixed
+
+- fix: associate tracks with release when scrobbling by @gabehf in #118
+- fix: respect client timezone for requests by @gabehf in #119
+- fix: do not update mbz id when one already exists by @gabehf in #123
+- fix: improve matching with identically named albums by @gabehf in #126
+- fix: ui fixes and koito import time config fix by @gabehf in #128
 
 [unreleased]: https://github.com/gabehf/Koito/compare/v0.3.3...HEAD
 [v0.3.3]: https://github.com/gabehf/Koito/compare/v0.3.2...v0.3.3
@@ -260,15 +302,4 @@ Thank you to @onespaceman for the update that allows for adding and removing art
 [v0.1.3]: https://github.com/gabehf/Koito/compare/0.1.2...v0.1.3
 [v0.1.2]: https://github.com/gabehf/Koito/compare/0.1.1...v0.1.2
 [v0.1.1]: https://github.com/gabehf/Koito/compare/0.1.0...v0.1.1
-[v0.1.0]: 
-[v0.1.0]: 
-[v0.1.0]: 
-[v0.1.0]: 
-[v0.1.0]: 
-[v0.1.0]: 
-[v0.1.0]: 
-[v0.1.0]: 
-[v0.1.0]: 
-[v0.1.0]: 
-[v0.1.0]: 
-[v0.1.0]: 
+[v0.1.0]: https://github.com/gabehf/Koito/compare/v0.0.15...v0.1.0
