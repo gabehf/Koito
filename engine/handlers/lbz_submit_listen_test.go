@@ -117,9 +117,11 @@ func TestConcurrentPlayingNowAndSingle(t *testing.T) {
 					response := <-responses
 					require.Equal(t, http.StatusOK, response.Code, response.Body.String())
 				}
-				trackID, ok := memkv.Store.Get("2")
+				value, ok := memkv.Store.Get("2")
 				require.True(t, ok)
-				require.EqualValues(t, 1, trackID)
+				nowPlaying, ok := value.(models.NowPlayingData)
+				require.True(t, ok)
+				require.EqualValues(t, 1, nowPlaying.TrackID)
 				_, ok = memkv.Store.Get("1")
 				require.False(t, ok)
 			})
