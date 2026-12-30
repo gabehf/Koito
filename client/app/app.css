@@ -125,6 +125,7 @@ h4 {
 }
 h5 {
   font-family: "League Spartan";
+  word-wrap: anywhere;
 }
 .header-font {
   font-family: "League Spartan";
