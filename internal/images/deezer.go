@@ -9,11 +9,13 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode"
 
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 	"github.com/gabehf/koito/queue"
+	"golang.org/x/text/unicode/norm"
 )
 
 type DeezerClient struct {
@@ -37,6 +39,7 @@ type DeezerArtistResponse struct {
 }
 type DeezerArtist struct {
 	Name       string `json:"name"`
+	NbFan      int    `json:"nb_fan"`
 	PictureXL  string `json:"picture_xl"`
 	PictureSm  string `json:"picture_small"`
 	PictureMd  string `json:"picture_medium"`
@@ -88,7 +91,11 @@ func (c *DeezerClient) queue(ctx context.Context, req *http.Request) ([]byte, er
 
 func (c *DeezerClient) getEntity(ctx context.Context, endpoint string, result any) error {
 	l := logger.FromContext(ctx)
-	url := deezerBaseUrl + endpoint
+	baseURL := c.url
+	if baseURL == "" {
+		baseURL = deezerBaseUrl
+	}
+	url := baseURL + endpoint
 	l.Debug().Msgf("Sending request to ImageSrc: GET %s", url)
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
@@ -110,49 +117,124 @@ func (c *DeezerClient) getEntity(ctx context.Context, endpoint string, result an
 	return nil
 }
 
-// Deezer behavior is that it serves a default image when it can't find one for an artist, so
-// this function will just download the default image thinking that it is an actual artist image.
-// I don't know how to fix this yet.
-func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (string, error) {
+// isDeezerPlaceholderImage reports whether u is empty or points to one of
+// Deezer's known default placeholder images for missing artist photos.
+func isDeezerPlaceholderImage(u string) bool {
+	trimmed := strings.TrimSpace(u)
+	if trimmed == "" {
+		return true
+	}
+	if strings.Contains(trimmed, "/artist//") || strings.Contains(trimmed, "/cover//") {
+		return true
+	}
+	// MD5 of empty string used by Deezer when an artist has no uploaded photo
+	return strings.Contains(trimmed, "/d41d8cd98f00b204e9800998ecf8427e/")
+}
+
+func normalizeArtistName(s string) string {
+	s = norm.NFD.String(strings.ToLower(strings.TrimSpace(s)))
+	return strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, s)
+}
+
+func splitLeadArtist(s string) string {
+	lower := strings.ToLower(s)
+	bestIdx := -1
+	for _, sep := range []string{" & ", " feat. ", " ft. ", ", "} {
+		if idx := strings.Index(lower, sep); idx > 0 && (bestIdx == -1 || idx < bestIdx) {
+			bestIdx = idx
+		}
+	}
+	if bestIdx > 0 {
+		return strings.TrimSpace(s[:bestIdx])
+	}
+	return ""
+}
+
+func (c *DeezerClient) findBestArtistImage(ctx context.Context, query string) (string, error) {
 	l := logger.FromContext(ctx)
 	resp := new(DeezerArtistResponse)
+	err := c.getEntity(ctx, fmt.Sprintf(artistImageEndpoint, url.QueryEscape(query)), resp)
+	if err != nil {
+		return "", err
+	}
+	if len(resp.Data) == 0 {
+		return "", nil
+	}
 
-	aliasesUniq := utils.UniqueIgnoringCase(aliases)
-	aliasesAscii := utils.RemoveNonAscii(aliasesUniq)
-
-	// Deezer very often uses romanized names for foreign artists, so check those first
-	for _, a := range aliasesAscii {
-		err := c.getEntity(ctx, fmt.Sprintf(artistImageEndpoint, url.QueryEscape(fmt.Sprintf("%s", a))), resp)
-		if err != nil {
-			return "", fmt.Errorf("GetArtistImages: %w", err)
+	qTrim := strings.TrimSpace(query)
+	qNorm := normalizeArtistName(qTrim)
+	bestImg := ""
+	bestFans := -1
+	for _, v := range resp.Data {
+		if isDeezerPlaceholderImage(v.PictureXL) {
+			continue
 		}
-		if len(resp.Data) < 1 {
-			return "", errors.New("GetArtistImages: artist image not found")
-		}
-		for _, v := range resp.Data {
-			if strings.EqualFold(v.Name, a) {
-				img := v.PictureXL
-				l.Debug().Msgf("Found artist images for %s: %v", a, img)
-				return img, nil
+		vTrim := strings.TrimSpace(v.Name)
+		if strings.EqualFold(vTrim, qTrim) || (qNorm != "" && normalizeArtistName(vTrim) == qNorm) {
+			if v.NbFan > bestFans {
+				bestFans = v.NbFan
+				bestImg = v.PictureXL
 			}
 		}
 	}
+	if bestImg != "" {
+		l.Debug().Msgf("Found artist image for %s (fans=%d): %v", query, bestFans, bestImg)
+	}
+	return bestImg, nil
+}
 
-	// if no romanized name exists or couldn't be found, check the rest
-	for _, a := range utils.RemoveInBoth(aliasesUniq, aliasesAscii) {
-		err := c.getEntity(ctx, fmt.Sprintf(artistImageEndpoint, url.QueryEscape(fmt.Sprintf("%s", a))), resp)
+// GetArtistImages returns the best matching non-placeholder artist photo URL from Deezer.
+// It trims artist names (some Deezer entries contain trailing spaces), filters out Deezer's
+// blank placeholder URLs, prefers the matching artist with the highest fan count, and falls
+// back to diacritic-folded names and lead artists on collaboration strings.
+func (c *DeezerClient) GetArtistImages(ctx context.Context, aliases []string) (string, error) {
+	aliasesUniq := utils.UniqueIgnoringCase(aliases)
+	aliasesAscii := utils.RemoveNonAscii(aliasesUniq)
+	rest := utils.RemoveInBoth(aliasesUniq, aliasesAscii)
+
+	seen := make(map[string]struct{})
+	var queries []string
+	addQuery := func(q string) {
+		q = strings.TrimSpace(q)
+		if q == "" {
+			return
+		}
+		key := strings.ToLower(q)
+		if _, ok := seen[key]; ok {
+			return
+		}
+		seen[key] = struct{}{}
+		queries = append(queries, q)
+	}
+
+	// Deezer very often uses romanized names for foreign artists, so check those first
+	for _, a := range aliasesAscii {
+		addQuery(a)
+	}
+	for _, a := range rest {
+		addQuery(a)
+	}
+	for _, a := range aliasesUniq {
+		if folded := normalizeArtistName(a); folded != "" && !strings.EqualFold(folded, strings.TrimSpace(a)) {
+			addQuery(folded)
+		}
+		if lead := splitLeadArtist(a); lead != "" {
+			addQuery(lead)
+		}
+	}
+
+	for _, q := range queries {
+		img, err := c.findBestArtistImage(ctx, q)
 		if err != nil {
 			return "", fmt.Errorf("GetArtistImages: %w", err)
 		}
-		if len(resp.Data) < 1 {
-			return "", errors.New("GetArtistImages: artist image not found")
-		}
-		for _, v := range resp.Data {
-			if strings.EqualFold(v.Name, a) {
-				img := v.PictureXL
-				l.Debug().Msgf("Found artist images for %s: %v", a, img)
-				return img, nil
-			}
+		if img != "" {
+			return img, nil
 		}
 	}
 	return "", errors.New("GetArtistImages: artist image not found")
