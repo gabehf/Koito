@@ -219,7 +219,7 @@ var (
 	inlineFeatPattern = regexp.MustCompile(`(?i)[fF]eat\. ([^()\[\]]+)$`)
 
 	// Delimiters only used inside feat. sections
-	featSplitDelimiters = regexp.MustCompile(`(?i)\s*(?:,|&|and|·)\s*`)
+	featSplitDelimiters = regexp.MustCompile(`(?i)(?:\s*(?:,|&|·)\s*(?:and(?:\s+|$))*|(?:^|\s+)(?:and(?:\s+|$))+)`)
 )
 
 // ParseArtists extracts all contributing artist names from the artist and title strings

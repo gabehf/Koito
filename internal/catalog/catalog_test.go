@@ -372,10 +372,45 @@ func TestArtistStringParse(t *testing.T) {
 
 		// custom separator
 		{"MIMiNARI//楠木ともり", "眠れない"}: {"MIMiNARI", "楠木ともり"},
+
+		// artist names containing "and" should not be split mid-word (#422)
+		{"Avicii", "Without You (feat. Sandro Cavazza)"}:               {"Avicii", "Sandro Cavazza"},
+		{"David Guetta", "When Love Takes Over (feat. Kelly Rowland)"}: {"David Guetta", "Kelly Rowland"},
+		{"Main Artist", "Losing My Religion (feat. Pearl Andersson)"}:  {"Main Artist", "Pearl Andersson"},
+		{"Main Artist", "Your Love (feat. Néha & Bertrand Lacoste)"}:   {"Main Artist", "Néha", "Bertrand Lacoste"},
+		{"Main Artist [feat. Sandro Cavazza]", ""}:                     {"Main Artist", "Sandro Cavazza"},
+		{"Main Artist feat. Kelly Rowland", ""}:                        {"Main Artist", "Kelly Rowland"},
+		{"Main Artist", "Song (feat. Rowland, Brand, and Garland)"}:    {"Main Artist", "Rowland", "Brand", "Garland"},
+		{"Main Artist", "Song (feat. Andersson, Andrew, and Anderson)"}: {
+			"Main Artist", "Andersson", "Andrew", "Anderson",
+		},
+		{"Main Artist", "Song (feat. Sandro, Bertrand, Alexander, and Brandon)"}: {
+			"Main Artist", "Sandro", "Bertrand", "Alexander", "Brandon",
+		},
+		{"Main Artist", "Song (feat. André, Fernández & Emeli Sandé)"}: {"Main Artist", "André", "Fernández", "Emeli Sandé"},
+		{"Main Artist", "Song (feat. Anděl, Andé & Åand)"}:             {"Main Artist", "Anděl", "Andé", "Åand"},
+		{"Main Artist", "Song (feat. Alice, Andersson)"}:               {"Main Artist", "Alice", "Andersson"},
+		{"Main Artist", "Song (feat. Alice, Anděl)"}:                   {"Main Artist", "Alice", "Anděl"},
+		{"Main Artist", "Song (feat. And-1 & And.Ypsilon)"}:            {"Main Artist", "And-1", "And.Ypsilon"},
+
+		// real "and" conjunctions, case-insensitivity, Oxford commas, spacing, and edge boundaries
+		{"Main Artist", "Song (feat. Alice and Bob)"}:             {"Main Artist", "Alice", "Bob"},
+		{"Main Artist", "Song (feat. Alice, Bob, and Charlie)"}:   {"Main Artist", "Alice", "Bob", "Charlie"},
+		{"Main Artist", "Song (feat. Alice & Bob and Charlie)"}:   {"Main Artist", "Alice", "Bob", "Charlie"},
+		{"Main Artist", "Song (feat. Alice AND Bob)"}:             {"Main Artist", "Alice", "Bob"},
+		{"Main Artist", "Song (feat. Alice And Bob)"}:             {"Main Artist", "Alice", "Bob"},
+		{"Main Artist", "Song (feat. Alice   and   Bob)"}:         {"Main Artist", "Alice", "Bob"},
+		{"Main Artist", "Song (feat. Alice,and Bob)"}:             {"Main Artist", "Alice", "Bob"},
+		{"Main Artist", "Song (feat. Alice,  and  Bob)"}:          {"Main Artist", "Alice", "Bob"},
+		{"Main Artist", "Song (feat. and Bob)"}:                   {"Main Artist", "Bob"},
+		{"Main Artist", "Song (feat. Bob and)"}:                   {"Main Artist", "Bob"},
+		{"Main Artist", "Song (feat. Alice, Bob, and)"}:           {"Main Artist", "Alice", "Bob"},
+		{"Main Artist", "Song (feat. Alice and Bob and Charlie)"}: {"Main Artist", "Alice", "Bob", "Charlie"},
+		{"Main Artist", "Song (feat. Rowland and Andersson)"}:     {"Main Artist", "Rowland", "Andersson"},
 	}
 
 	for in, out := range cases {
 		artists := catalog.ParseArtists(in.Name, in.Title, []*regexp.Regexp{regexp.MustCompile(`\s*//\s*`), regexp.MustCompile(`\s+·\s+`)})
-		assert.ElementsMatch(t, out, artists)
+		assert.ElementsMatch(t, out, artists, "input: %+v", in)
 	}
 }
