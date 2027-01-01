@@ -13,6 +13,7 @@ import (
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/live"
 	mbz "github.com/gabehf/koito/internal/mbz"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
@@ -39,6 +40,7 @@ func bindRoutes(
 
 	r.Route("/apis/web/v1", func(r chi.Router) {
 		r.Get("/config", handlers.GetCfgHandler())
+		r.Get("/socket", live.Handler())
 
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.Authenticate(db, middleware.AuthModeLoginGate))
@@ -135,7 +137,7 @@ func bindRoutes(
 		})
 	})
 
-	r.Route("/apis/listenbrainz/1", func(r chi.Router) {
+	listenBrainz := func(r chi.Router) {
 		r.Use(cors.Handler(cors.Options{
 			AllowedOrigins: []string{"*"},
 			AllowedHeaders: []string{"Content-Type", "Authorization"},
@@ -162,7 +164,10 @@ func bindRoutes(
 			r.Get("/feedback/user/{user_name}/get-feedback", handlers.LbzGetFeedbackHandler(db))
 			r.Post("/feedback/recording-feedback", handlers.LbzRecordingFeedbackHandler(db))
 		})
-	})
+	}
+	r.Route("/apis/listenbrainz/1", listenBrainz)
+	// Pano's custom ListenBrainz URL appends "1/..." directly to the entered root.
+	r.Route("/1", listenBrainz)
 
 	// serve react client
 	workDir, _ := os.Getwd()

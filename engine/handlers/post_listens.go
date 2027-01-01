@@ -7,6 +7,7 @@ import (
 
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/live"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/utils"
 	"github.com/gabehf/koito/internal/webhook"
@@ -79,6 +80,8 @@ func SubmitListenWithIDHandler(store db.DB) http.HandlerFunc {
 			utils.WriteError(w, "failed to submit listen", http.StatusInternalServerError)
 			return
 		}
+
+		live.PublishListen(u.ID, body.TrackID, time.Unix(body.Unix, 0))
 
 		detail, err := store.GetTrackDetail(ctx, body.TrackID)
 		if err != nil {

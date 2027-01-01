@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/live"
 	"github.com/gabehf/koito/internal/logger"
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
@@ -218,6 +219,8 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 				Track:            webhookTrack,
 			})
 		}
+		live.PublishNowPlaying(opts.UserID, track.ID, opts.Time)
+		live.ScheduleNowPlayingStop(opts.UserID, track.ID, opts.Time, track.Duration)
 	}
 
 	if opts.SkipSaveListen {
@@ -245,6 +248,7 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 			Client:     opts.Client,
 			Track:      webhookTrack,
 		})
+		live.PublishListen(opts.UserID, track.ID, opts.Time)
 	}
 	return nil
 }

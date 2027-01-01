@@ -24,6 +24,15 @@ All use the existing ListenBrainz API key (`Authorization: Token <key>`) and `{u
 
 `playing-now` includes `started_at` (Unix seconds) and `startedPlayingAt` (RFC3339) on the listen. The web API's `/apis/web/v1/now-playing` also includes `startedPlayingAt` alongside `started_at`.
 
+## Live WebSocket
+
+`wss://<host>/apis/web/v1/socket` is a small Lanyard-style socket for the static site:
+
+- Server sends `{ "op": 1, "d": { "heartbeat_interval": 30000 } }` on connect.
+- Server sends `{ "op": 0, "t": "INIT_STATE", "d": { "type": "init" } }` right after hello.
+- On new listens, now-playing starts, or now-playing expiry, server pushes `{ "op": 0, "t": "PRESENCE_UPDATE", "d": { "type": "listen" | "now_playing" | "now_playing_stopped", ... } }`.
+- Client may send `{ "op": 3 }` heartbeats; they are accepted and ignored.
+
 ## Webhook
 
 Set `KEBAB_WEBHOOK_URL` to receive JSON events:
