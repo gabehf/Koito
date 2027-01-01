@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gabehf/koito/engine/middleware"
@@ -65,6 +66,7 @@ type LbzAdditionalInfo struct {
 	ArtistMBIDs             []string `json:"artist_mbids,omitempty"`
 	ArtistNames             []string `json:"artist_names,omitempty"`
 	RecordingMBID           string   `json:"recording_mbid,omitempty"`
+	RecordingMsid           string   `json:"recording_msid,omitempty"`
 	DurationMs              int32    `json:"duration_ms,omitempty"`
 	Duration                int32    `json:"duration,omitempty"`
 	Tags                    []string `json:"tags,omitempty"`
@@ -135,6 +137,7 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 			return
 		}
 
+		var responseMsid uuid.UUID
 		for _, payload := range req.Payload {
 			if payload.TrackMeta.ArtistName == "" || payload.TrackMeta.TrackName == "" {
 				l.Debug().Msg("LbzSubmitListenHandler: Artist name or track name are missing")
@@ -146,6 +149,17 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 				l.Debug().Msg("LbzSubmitListenHandler: No listen type provided, assuming 'single'")
 				req.ListenType = "single"
 			}
+
+			recordingMsid := uuid.Nil
+			if payload.TrackMeta.AdditionalInfo.RecordingMsid != "" {
+				if parsed, err := uuid.Parse(strings.TrimSpace(payload.TrackMeta.AdditionalInfo.RecordingMsid)); err == nil {
+					recordingMsid = parsed
+				}
+			}
+			if recordingMsid == uuid.Nil && (req.ListenType == ListenTypePlayingNow || req.ListenType == ListenTypeSingle) {
+				recordingMsid = uuid.New()
+			}
+			responseMsid = recordingMsid
 
 			artistMbzIDs, err := utils.ParseUUIDSlice(payload.TrackMeta.AdditionalInfo.ArtistMBIDs)
 			if err != nil {
@@ -225,6 +239,7 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 				UserName:           u.Username,
 				Client:             client,
 				IsNowPlaying:       req.ListenType == ListenTypePlayingNow,
+				RecordingMsid:      recordingMsid,
 				SkipSaveListen:     req.ListenType == ListenTypePlayingNow,
 			}
 
@@ -244,9 +259,18 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 		}
 
 		l.Debug().Msg("LbzSubmitListenHandler: Successfully processed listens")
-		w.WriteHeader(http.StatusOK)
+		returnMsid := strings.EqualFold(r.URL.Query().Get("return_msid"), "true") || r.URL.Query().Get("return_msid") == "1"
 		w.Header().Set("Content-Type", "application/json")
-		w.Write([]byte("{\"status\": \"ok\"}"))
+		w.WriteHeader(http.StatusOK)
+		if responseMsid != uuid.Nil && returnMsid {
+			if _, err := fmt.Fprintf(w, "{\"status\": \"ok\", \"recording_msid\": \"%s\"}", responseMsid.String()); err != nil {
+				l.Err(err).Msg("LbzSubmitListenHandler: Failed to write response")
+			}
+			return
+		}
+		if _, err := w.Write([]byte("{\"status\": \"ok\"}")); err != nil {
+			l.Err(err).Msg("LbzSubmitListenHandler: Failed to write response")
+		}
 	}
 }
 

@@ -97,6 +97,7 @@ func LbzGetListensHandler(store db.DB) http.HandlerFunc {
 		for _, listen := range listens {
 			payload.Listens = append(payload.Listens, LbzListen{
 				ListenedAt:    unixPtr(listen.ListenedAt),
+				RecordingMsid: lbzMsidForTrack(listen.Track.TrackID),
 				UserName:      u.Username,
 				TrackMetadata: lbzTrackMetadataFromDetail(&listen.Track),
 			})
@@ -146,6 +147,7 @@ func LbzPlayingNowHandler(store db.DB) http.HandlerFunc {
 			startedPlayingAt := nowPlaying.StartTime.UTC().Format(time.RFC3339)
 			listens = append(listens, LbzListen{
 				PlayingNow:       &playingNow,
+				RecordingMsid:    lbzMsidForTrack(track.TrackID),
 				StartedAt:        &startedAt,
 				StartedPlayingAt: &startedPlayingAt,
 				UserName:         u.Username,

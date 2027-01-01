@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/gabehf/koito/internal/db"
+	"github.com/gabehf/koito/internal/msid"
 	"github.com/google/uuid"
 )
 
@@ -166,6 +167,15 @@ func uuidsToStrings(ids []uuid.UUID) []string {
 
 func uuidPtrToString(id *uuid.UUID) *string {
 	if id == nil || *id == uuid.Nil {
+		return nil
+	}
+	s := id.String()
+	return &s
+}
+
+func lbzMsidForTrack(trackID int32) *string {
+	id := msid.ForTrack(trackID)
+	if id == uuid.Nil {
 		return nil
 	}
 	s := id.String()

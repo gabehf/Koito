@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
+	"github.com/gabehf/koito/internal/msid"
 	"github.com/gabehf/koito/internal/utils"
 	"github.com/google/uuid"
 )
@@ -64,6 +66,7 @@ func LbzGetFeedbackHandler(store db.DB) http.HandlerFunc {
 			resp.Feedback = append(resp.Feedback, LbzFeedbackPayload{
 				Created:       item.CreatedAt.Unix(),
 				RecordingMbid: uuidPtrToString(item.Track.TrackMbid),
+				RecordingMsid: lbzMsidForTrack(item.Track.TrackID),
 				Score:         item.Score,
 				TrackMetadata: &md,
 			})
@@ -73,8 +76,7 @@ func LbzGetFeedbackHandler(store db.DB) http.HandlerFunc {
 }
 
 // LbzRecordingFeedbackHandler stores a love (1), hate (-1) or cleared (0) rating for a track.
-// Only recording_mbid identifies a track: Koito does not issue recording_msid values, so
-// feedback can only target tracks that carry a MusicBrainz recording ID.
+// Tracks can be addressed by MusicBrainz recording ID or by a Kebab-issued recording MSID.
 func LbzRecordingFeedbackHandler(store db.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
@@ -95,30 +97,48 @@ func LbzRecordingFeedbackHandler(store db.DB) http.HandlerFunc {
 			utils.WriteError(w, "score must be -1, 0 or 1", http.StatusBadRequest)
 			return
 		}
-		if req.RecordingMbid == "" {
-			utils.WriteError(w, "recording_mbid is required; recording_msid is not supported", http.StatusBadRequest)
-			return
+
+		mbidRaw := strings.TrimSpace(req.RecordingMbid)
+		msidRaw := strings.TrimSpace(req.RecordingMsid)
+		var trackID int32
+		mbidNotFound := false
+		if mbidRaw != "" {
+			if mbid, err := uuid.Parse(mbidRaw); err == nil {
+				track, lookupErr := store.GetTrack(ctx, db.GetTrackOpts{MusicBrainzID: mbid})
+				if lookupErr == nil {
+					trackID = track.ID
+				} else if errors.Is(lookupErr, db.ErrNotFound) {
+					mbidNotFound = true
+				} else {
+					l.Err(lookupErr).Msg("LbzRecordingFeedbackHandler: Failed to look up recording")
+					utils.WriteError(w, "failed to save feedback", http.StatusInternalServerError)
+					return
+				}
+			}
 		}
-		mbid, err := uuid.Parse(req.RecordingMbid)
-		if err != nil {
-			utils.WriteError(w, "recording_mbid must be a valid MusicBrainz ID", http.StatusBadRequest)
+		if trackID == 0 && msidRaw != "" {
+			if recordingMsid, err := uuid.Parse(msidRaw); err == nil {
+				if resolved, ok := msid.Lookup(recordingMsid); ok {
+					trackID = resolved
+				}
+			}
+		}
+		if trackID == 0 {
+			if mbidNotFound {
+				utils.WriteError(w, "recording not found", http.StatusNotFound)
+				return
+			}
+			// Clients such as Pano send feedback for tracks without a MusicBrainz
+			// ID or an MSID Kebab knows about. Accepting a no-op keeps their
+			// pending scrobble queue from stalling.
+			l.Debug().Str("recording_mbid", mbidRaw).Str("recording_msid", msidRaw).Msg("LbzRecordingFeedbackHandler: Ignoring feedback without a resolvable recording ID")
+			utils.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 			return
 		}
 
-		track, err := store.GetTrack(ctx, db.GetTrackOpts{MusicBrainzID: mbid})
-		if errors.Is(err, db.ErrNotFound) {
-			utils.WriteError(w, "recording not found", http.StatusNotFound)
-			return
-		}
-		if err != nil {
-			l.Err(err).Msg("LbzRecordingFeedbackHandler: Failed to look up recording")
-			utils.WriteError(w, "failed to save feedback", http.StatusInternalServerError)
-			return
-		}
-
-		err = store.SaveTrackFeedback(ctx, db.SaveTrackFeedbackOpts{
+		err := store.SaveTrackFeedback(ctx, db.SaveTrackFeedbackOpts{
 			UserID:  u.ID,
-			TrackID: track.ID,
+			TrackID: trackID,
 			Score:   req.Score,
 		})
 		if err != nil {

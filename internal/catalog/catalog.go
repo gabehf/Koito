@@ -18,6 +18,7 @@ import (
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
+	"github.com/gabehf/koito/internal/msid"
 	"github.com/gabehf/koito/internal/webhook"
 	"github.com/google/uuid"
 )
@@ -63,10 +64,11 @@ type SubmitListenOpts struct {
 	ReleaseGroupMbzID  uuid.UUID
 	Time               time.Time
 
-	UserID       int32
-	UserName     string
-	Client       string
-	IsNowPlaying bool
+	UserID        int32
+	UserName      string
+	Client        string
+	IsNowPlaying  bool
+	RecordingMsid uuid.UUID
 }
 
 const (
@@ -149,6 +151,9 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 		return fmt.Errorf("SubmitListen: %w", err)
 	}
 	l.Debug().Any("track", track).Msg("Matched listen to track")
+	if opts.RecordingMsid != uuid.Nil {
+		msid.Register(opts.RecordingMsid, track.ID)
+	}
 
 	if track.Duration == 0 {
 		if opts.Duration != 0 {
