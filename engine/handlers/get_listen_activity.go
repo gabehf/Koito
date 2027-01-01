@@ -171,6 +171,9 @@ func normalizeToStep(t time.Time, step db.StepInterval) time.Time {
 	case db.StepMonth:
 		return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, t.Location())
 
+	case db.StepYear:
+		return time.Date(t.Year(), 1, 1, 0, 0, 0, 0, t.Location())
+
 	default:
 		return t
 	}
@@ -184,6 +187,8 @@ func addStep(t time.Time, step db.StepInterval) time.Time {
 		return t.AddDate(0, 0, 7)
 	case db.StepMonth:
 		return t.AddDate(0, 1, 0)
+	case db.StepYear:
+		return t.AddDate(1, 0, 0)
 	default:
 		return t.AddDate(0, 0, 1)
 	}
