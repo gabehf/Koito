@@ -17,6 +17,7 @@ import (
 	"github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/memkv"
 	"github.com/gabehf/koito/internal/models"
+	"github.com/gabehf/koito/internal/webhook"
 	"github.com/google/uuid"
 )
 
@@ -45,6 +46,9 @@ type SubmitListenOpts struct {
 	// When true, skips caching the images and only stores the image url in the db
 	SkipCacheImage bool
 
+	// When true, does not emit webhook events (used for bulk imports).
+	SkipWebhook bool
+
 	MbzCaller          mbz.MusicBrainzCaller
 	ArtistNames        []string
 	Artist             string
@@ -59,6 +63,7 @@ type SubmitListenOpts struct {
 	Time               time.Time
 
 	UserID       int32
+	UserName     string
 	Client       string
 	IsNowPlaying bool
 }
@@ -175,6 +180,21 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 		}
 	}
 
+	webhookTrack := webhook.Track{ID: track.ID, Title: track.Title, Release: rg.Title, Duration: track.Duration}
+	if track.MbzID != nil && *track.MbzID != uuid.Nil {
+		webhookTrack.RecordingMbid = track.MbzID.String()
+	}
+	if rg.MbzID != nil && *rg.MbzID != uuid.Nil {
+		webhookTrack.ReleaseMbid = rg.MbzID.String()
+	}
+	for _, artist := range artists {
+		webhookTrack.Artists = append(webhookTrack.Artists, artist.Name)
+		if artist.MbzID != nil && *artist.MbzID != uuid.Nil {
+			webhookTrack.ArtistMbids = append(webhookTrack.ArtistMbids, artist.MbzID.String())
+		}
+	}
+	webhookTrack.Artist = buildArtistStr(artists)
+
 	if opts.IsNowPlaying {
 		var nowPlayingData = models.NowPlayingData{
 			TrackID:   track.ID,
@@ -185,6 +205,19 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 		} else {
 			memkv.Store.Set(strconv.Itoa(int(opts.UserID)), nowPlayingData, time.Duration(track.Duration)*time.Second)
 		}
+		if !opts.SkipWebhook {
+			startedAt := opts.Time.Unix()
+			webhook.Publish(webhook.Event{
+				Event:            webhook.EventNowPlaying,
+				UserID:           opts.UserID,
+				User:             opts.UserName,
+				ListenType:       "playing_now",
+				StartedAt:        &startedAt,
+				StartedPlayingAt: opts.Time.UTC().Format(time.RFC3339),
+				Client:           opts.Client,
+				Track:            webhookTrack,
+			})
+		}
 	}
 
 	if opts.SkipSaveListen {
@@ -193,12 +226,27 @@ func SubmitListen(ctx context.Context, store submitListenStore, opts SubmitListe
 
 	l.Info().Msgf("Received listen: '%s' by %s, from release '%s'", track.Title, buildArtistStr(artists), rg.Title)
 
-	return store.SaveListen(ctx, db.SaveListenOpts{
+	if err := store.SaveListen(ctx, db.SaveListenOpts{
 		TrackID: track.ID,
 		Time:    opts.Time,
 		UserID:  opts.UserID,
 		Client:  opts.Client,
-	})
+	}); err != nil {
+		return err
+	}
+	if !opts.SkipWebhook {
+		listenedAt := opts.Time.Unix()
+		webhook.Publish(webhook.Event{
+			Event:      webhook.EventListen,
+			UserID:     opts.UserID,
+			User:       opts.UserName,
+			ListenType: "single",
+			ListenedAt: &listenedAt,
+			Client:     opts.Client,
+			Track:      webhookTrack,
+		})
+	}
+	return nil
 }
 
 func buildArtistStr(artists []*models.Artist) string {

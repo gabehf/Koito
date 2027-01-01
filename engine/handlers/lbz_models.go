@@ -38,12 +38,14 @@ type LbzTrackMetadata struct {
 }
 
 type LbzListen struct {
-	InsertedAt    *int64           `json:"inserted_at"`
-	ListenedAt    *int64           `json:"listened_at"`
-	RecordingMsid *string          `json:"recording_msid"`
-	PlayingNow    *bool            `json:"playing_now"`
-	UserName      string           `json:"user_name,omitempty"`
-	TrackMetadata LbzTrackMetadata `json:"track_metadata"`
+	InsertedAt       *int64           `json:"inserted_at"`
+	ListenedAt       *int64           `json:"listened_at"`
+	RecordingMsid    *string          `json:"recording_msid"`
+	PlayingNow       *bool            `json:"playing_now"`
+	StartedAt        *int64           `json:"started_at,omitempty"`
+	StartedPlayingAt *string          `json:"startedPlayingAt,omitempty"`
+	UserName         string           `json:"user_name,omitempty"`
+	TrackMetadata    LbzTrackMetadata `json:"track_metadata"`
 }
 
 type LbzListensPayload struct {

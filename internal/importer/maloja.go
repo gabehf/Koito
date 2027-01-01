@@ -80,6 +80,7 @@ func ImportMalojaFile(ctx context.Context, store importStore, mbzc mbz.MusicBrai
 			Client:         "maloja",
 			UserID:         1,
 			SkipCacheImage: !cfg.FetchImagesDuringImport(),
+			SkipWebhook:    true,
 		}
 		err = catalog.SubmitListen(ctx, store, opts)
 		if err != nil {

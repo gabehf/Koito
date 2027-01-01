@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/gabehf/koito/internal/db"
 	"github.com/gabehf/koito/internal/logger"
@@ -13,6 +14,7 @@ import (
 type NowPlayingResponse struct {
 	CurrentlyPlaying bool         `json:"currently_playing"`
 	StartedAt        int64        `json:"started_at"`
+	StartedPlayingAt string       `json:"startedPlayingAt,omitempty"`
 	Track            models.Track `json:"track"`
 }
 
@@ -35,7 +37,12 @@ func NowPlayingHandler(store db.TrackStore) http.HandlerFunc {
 				l.Error().Err(err).Msg("NowPlayingHandler: Failed to get track from database")
 				utils.WriteError(w, "failed to fetch currently playing track from database", http.StatusInternalServerError)
 			} else {
-				utils.WriteJSON(w, http.StatusOK, NowPlayingResponse{CurrentlyPlaying: true, StartedAt: nowPlayingData.StartTime.Unix(), Track: *track})
+				utils.WriteJSON(w, http.StatusOK, NowPlayingResponse{
+					CurrentlyPlaying: true,
+					StartedAt:        nowPlayingData.StartTime.Unix(),
+					StartedPlayingAt: nowPlayingData.StartTime.UTC().Format(time.RFC3339),
+					Track:            *track,
+				})
 			}
 		}
 	}

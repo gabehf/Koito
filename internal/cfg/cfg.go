@@ -50,6 +50,8 @@ const (
 	ARTIST_SEPARATORS_ENV          = "KOITO_ARTIST_SEPARATORS_REGEX"
 	LOGIN_GATE_ENV                 = "KOITO_LOGIN_GATE"
 	FORCE_TZ                       = "KOITO_FORCE_TZ"
+	WEBHOOK_URL_ENV                = "KEBAB_WEBHOOK_URL"
+	WEBHOOK_SECRET_ENV             = "KEBAB_WEBHOOK_SECRET"
 )
 
 type config struct {
@@ -89,6 +91,8 @@ type config struct {
 	artistSeparators       []*regexp.Regexp
 	loginGate              bool
 	forceTZ                *time.Location
+	webhookUrl             string
+	webhookSecret          string
 }
 
 var (
@@ -176,6 +180,8 @@ func loadConfig(getenv func(string) string, version string) (*config, error) {
 	}
 	cfg.lastfmApiKey = getenv(LASTFM_API_KEY_ENV)
 	cfg.skipImport = parseBool(getenv(SKIP_IMPORT_ENV))
+	cfg.webhookUrl = strings.TrimSpace(getenv(WEBHOOK_URL_ENV))
+	cfg.webhookSecret = getenv(WEBHOOK_SECRET_ENV)
 
 	cfg.userAgent = fmt.Sprintf("Koito %s (contact@koito.io)", version)
 

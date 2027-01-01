@@ -204,3 +204,15 @@ func ForceTZ() *time.Location {
 	defer lock.RUnlock()
 	return globalConfig.forceTZ
 }
+
+func WebhookUrl() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.webhookUrl
+}
+
+func WebhookSecret() string {
+	lock.RLock()
+	defer lock.RUnlock()
+	return globalConfig.webhookSecret
+}

@@ -1,29 +1,20 @@
-# This workflow uses actions that are not certified by GitHub.
-# They are provided by a third-party and are governed by
-# separate terms of service, privacy policy, and support
-# documentation.
-
-# GitHub recommends pinning actions to a commit SHA.
-# To get a newer version, you will need to update the SHA.
-# You can also reference a tag or branch, but the action may change without warning.
-
-name: Publish Docker image
+name: Publish Kebab image
 
 on:
   push:
-    tags:
-      - "v*"
     branches:
       - main
+    tags:
+      - "v*"
     paths-ignore:
       - "docs/**"
       - "README.md"
       - ".env.example"
-  pull_request:
-    branches:
-      - "main"
-
   workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
 
 jobs:
   test:
@@ -41,43 +32,43 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libvips-dev
-
-      - name: Verify libvips install
-        run: vips --version
+          vips --version
 
       - name: Build
-        run: go build -v ./...
+        run: go build ./...
 
       - name: Test
-        uses: robherley/go-test-action@v0
+        run: go test ./...
 
   push_to_registry:
-    name: Push Docker image to Docker Hub (release)
-    if: startsWith(github.ref, 'refs/tags/')
+    name: Push Docker image to GHCR
     needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_TOKEN }}
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Extract metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
-          images: gabehf/koito
+          images: ghcr.io/bl4zee1g/kebab
           tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,prefix=sha-
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-          flavor: |
-            prefix=v
-      - name: Build and push release image
-        id: push
+
+      - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -87,34 +78,4 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             KOITO_VERSION=${{ steps.meta.outputs.version }}
-          platforms: linux/amd64,linux/arm64
-
-  push_dev:
-    name: Push Docker image (dev branch)
-    if: github.ref == 'refs/heads/main'
-    needs: test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Log in to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_TOKEN }}
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Build and push dev image
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: ./Dockerfile
-          push: true
-          tags: |
-            gabehf/koito:dev
-            gabehf/koito:dev-${{ github.sha }}
-          build-args: |
-            KOITO_VERSION=dev
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/amd64

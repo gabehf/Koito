@@ -154,6 +154,7 @@ func ImportListenBrainzFile(ctx context.Context, store importStore, mbzc mbz.Mus
 			UserID:             1,
 			Client:             client,
 			SkipCacheImage:     !cfg.FetchImagesDuringImport(),
+			SkipWebhook:        true,
 		}
 		err = catalog.SubmitListen(ctx, store, opts)
 		if err != nil {

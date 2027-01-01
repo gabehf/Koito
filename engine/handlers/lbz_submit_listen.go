@@ -222,6 +222,7 @@ func LbzSubmitListenHandler(store submitListenHandlerStore, mbzc mbz.MusicBrainz
 				Duration:           duration,
 				Time:               listenedAt,
 				UserID:             u.ID,
+				UserName:           u.Username,
 				Client:             client,
 				IsNowPlaying:       req.ListenType == ListenTypePlayingNow,
 				SkipSaveListen:     req.ListenType == ListenTypePlayingNow,

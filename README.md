@@ -1,3 +1,37 @@
+# Kebab
+
+Kebab is a fork of [Koito](https://github.com/gabehf/Koito) with additional ListenBrainz-compatible GET endpoints (from upstream PR #382) and outgoing webhooks.
+
+- Image: `ghcr.io/bl4zee1g/kebab:latest`
+- Same database and configuration as Koito (`/etc/koito/koito.db`).
+- Existing Koito web API and ListenBrainz submission endpoints are unchanged.
+
+## Added ListenBrainz GET endpoints
+
+All use the existing ListenBrainz API key (`Authorization: Token <key>`) and `{user_name}` must match the instance's username.
+
+- `GET /apis/listenbrainz/1/user/{user_name}/listens`
+- `GET /apis/listenbrainz/1/user/{user_name}/playing-now`
+- `GET /apis/listenbrainz/1/user/{user_name}/listen-count`
+- `GET /apis/listenbrainz/1/user/{user_name}/following`
+- `GET /apis/listenbrainz/1/stats/user/{user_name}/artists`
+- `GET /apis/listenbrainz/1/stats/user/{user_name}/releases`
+- `GET /apis/listenbrainz/1/stats/user/{user_name}/recordings`
+- `GET /apis/listenbrainz/1/stats/user/{user_name}/listening-activity`
+- `GET /apis/listenbrainz/1/feedback/user/{user_name}/get-feedback`
+- `POST /apis/listenbrainz/1/feedback/recording-feedback`
+
+`playing-now` includes `started_at` (Unix seconds) and `startedPlayingAt` (RFC3339) on the listen. The web API's `/apis/web/v1/now-playing` also includes `startedPlayingAt` alongside `started_at`.
+
+## Webhook
+
+Set `KEBAB_WEBHOOK_URL` to receive JSON events:
+
+- `event: "now_playing"` — a client submitted `playing_now` (includes `started_at` and `startedPlayingAt`).
+- `event: "listen"` — a listen was saved (includes `listened_at`).
+
+Payload includes `timestamp`, `user`, `listen_type`, `client`, and normalized `track` metadata (`id`, `title`, `artist`, `artists`, `release`, `duration`, MusicBrainz IDs). Set `KEBAB_WEBHOOK_SECRET` to sign the raw body with HMAC-SHA256, sent as `X-Kebab-Signature: sha256=<hex>`. `X-Kebab-Event` carries the event name. Imports never emit webhooks.
+
 <div align="center">
   
 ![Koito logo](https://github.com/user-attachments/assets/bd69a050-b40f-4da7-8ff1-4607554bfd6d)

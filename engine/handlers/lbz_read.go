@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gabehf/koito/engine/middleware"
 	"github.com/gabehf/koito/internal/db"
@@ -133,18 +134,22 @@ func LbzPlayingNowHandler(store db.DB) http.HandlerFunc {
 		}
 
 		listens := []LbzListen{}
-		if trackID, ok := nowPlayingTrackID(u.ID); ok {
-			track, err := store.GetTrackDetail(ctx, trackID)
+		if nowPlaying, ok := nowPlayingData(u.ID); ok {
+			track, err := store.GetTrackDetail(ctx, nowPlaying.TrackID)
 			if err != nil {
 				l.Err(err).Msg("LbzPlayingNowHandler: Failed to get currently playing track")
 				utils.WriteError(w, "failed to get currently playing track", http.StatusInternalServerError)
 				return
 			}
 			playingNow := true
+			startedAt := nowPlaying.StartTime.Unix()
+			startedPlayingAt := nowPlaying.StartTime.UTC().Format(time.RFC3339)
 			listens = append(listens, LbzListen{
-				PlayingNow:    &playingNow,
-				UserName:      u.Username,
-				TrackMetadata: lbzTrackMetadataFromDetail(track),
+				PlayingNow:       &playingNow,
+				StartedAt:        &startedAt,
+				StartedPlayingAt: &startedPlayingAt,
+				UserName:         u.Username,
+				TrackMetadata:    lbzTrackMetadataFromDetail(track),
 			})
 		}
 
@@ -190,12 +195,12 @@ func LbzFollowingHandler() http.HandlerFunc {
 	}
 }
 
-// nowPlayingTrackID returns the track most recently submitted as playing_now for the user.
-func nowPlayingTrackID(userID int32) (int32, bool) {
+// nowPlayingData returns the track most recently submitted as playing_now for the user.
+func nowPlayingData(userID int32) (models.NowPlayingData, bool) {
 	v, ok := memkv.Store.Get(strconv.Itoa(int(userID)))
 	if !ok {
-		return 0, false
+		return models.NowPlayingData{}, false
 	}
-	id, ok := v.(int32)
-	return id, ok
+	data, ok := v.(models.NowPlayingData)
+	return data, ok
 }
