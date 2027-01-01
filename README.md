@@ -20,7 +20,7 @@ All use the existing ListenBrainz API key (`Authorization: Token <key>`) and `{u
 - `GET /apis/listenbrainz/1/stats/user/{user_name}/recordings`
 - `GET /apis/listenbrainz/1/stats/user/{user_name}/listening-activity`
 - `GET /apis/listenbrainz/1/feedback/user/{user_name}/get-feedback`
-- `POST /apis/listenbrainz/1/feedback/recording-feedback`
+- `POST /apis/listenbrainz/1/feedback/recording-feedback` (accepts `recording_mbid` or a Kebab-issued `recording_msid`; unknown IDs are accepted as a no-op so clients like Pano do not stall)
 
 `playing-now` includes `started_at` (Unix seconds) and `startedPlayingAt` (RFC3339) on the listen. The web API's `/apis/web/v1/now-playing` also includes `startedPlayingAt` alongside `started_at`.
 
@@ -39,6 +39,8 @@ Set `KEBAB_WEBHOOK_URL` to receive JSON events:
 
 - `event: "now_playing"` — a client submitted `playing_now` (includes `started_at` and `startedPlayingAt`).
 - `event: "listen"` — a listen was saved (includes `listened_at`).
+
+`playing-now` and listen responses include a stable `recording_msid` per track. `submit-listens` returns the generated `recording_msid` for `playing_now` so clients can send feedback for tracks without a MusicBrainz ID.
 
 Payload includes `timestamp`, `user`, `listen_type`, `client`, and normalized `track` metadata (`id`, `title`, `artist`, `artists`, `release`, `duration`, MusicBrainz IDs). Set `KEBAB_WEBHOOK_SECRET` to sign the raw body with HMAC-SHA256, sent as `X-Kebab-Signature: sha256=<hex>`. `X-Kebab-Event` carries the event name. Imports never emit webhooks.
 

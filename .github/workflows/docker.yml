@@ -2,8 +2,6 @@ name: Publish Kebab image
 
 on:
   push:
-    branches:
-      - main
     tags:
       - "v*"
     paths-ignore:
