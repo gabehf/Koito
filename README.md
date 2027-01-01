@@ -3,7 +3,8 @@
 Kebab is a fork of [Koito](https://github.com/gabehf/Koito) with additional ListenBrainz-compatible GET endpoints (from upstream PR #382) and outgoing webhooks.
 
 - Image: `ghcr.io/bl4zee1g/kebab:latest`
-- Same database and configuration as Koito (`/etc/koito/koito.db`).
+- Same database and configuration as Koito (`/etc/kebab/koito.db`; database filename kept as `koito.db` for compatibility).
+- Environment variables and build args use the `KEBAB_` prefix (for example `KEBAB_CORS_ALLOWED_ORIGINS`, `KEBAB_CONFIG_DIR`, `KEBAB_VERSION`).
 - Existing Koito web API and ListenBrainz submission endpoints are unchanged.
 
 ## Added ListenBrainz GET endpoints
@@ -84,7 +85,7 @@ services:
     ports:
       - "4110:4110"
     volumes:
-      - ./koito:/etc/koito
+      - ./koito:/etc/kebab
     restart: unless-stopped
 ```
 

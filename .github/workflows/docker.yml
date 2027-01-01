@@ -77,5 +77,5 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            KOITO_VERSION=${{ steps.meta.outputs.version }}
+            KEBAB_VERSION=${{ steps.meta.outputs.version }}
           platforms: linux/amd64

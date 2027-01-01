@@ -5,7 +5,7 @@ import tsconfigPaths from "vite-tsconfig-paths";
 import { vanillaExtractPlugin } from "@vanilla-extract/vite-plugin";
 
 const isDocker = process.env.BUILD_TARGET === "docker";
-const apiUrl =`http://localhost:${process.env.KOITO_LISTEN_PORT || '4110'}`
+const apiUrl =`http://localhost:${process.env.KEBAB_LISTEN_PORT || '4110'}`
 
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter(), vanillaExtractPlugin()],

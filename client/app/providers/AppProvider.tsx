@@ -46,7 +46,7 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     setUser({ ...user, username: value });
   };
 
-  const currentVersion = import.meta.env.VITE_KOITO_VERSION || pkg.version;
+  const currentVersion = import.meta.env.VITE_KEBAB_VERSION || pkg.version;
 
   const [updateAvailable, setUpdateAvailable] = useState<boolean>(false);
   const [firstActivity, setFirstActivity] = useState<Date | undefined>();
