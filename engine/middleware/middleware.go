@@ -68,7 +68,7 @@ func Logger(baseLogger *zerolog.Logger) func(next http.Handler) http.Handler {
 			loggerCtx := baseLogger.With().Str("request_id", reqID)
 
 			for key, values := range r.URL.Query() {
-				if strings.Contains(strings.ToLower(key), "password") {
+				if isSensitiveQueryParam(key) {
 					continue
 				}
 				if len(values) > 0 {
@@ -111,4 +111,15 @@ func Logger(baseLogger *zerolog.Logger) func(next http.Handler) http.Handler {
 		}
 		return http.HandlerFunc(fn)
 	}
+}
+
+func isSensitiveQueryParam(key string) bool {
+	lower := strings.ToLower(key)
+	switch lower {
+	case "code", "state", "session_state", "nonce":
+		return true
+	}
+	return strings.Contains(lower, "password") ||
+		strings.Contains(lower, "token") ||
+		strings.Contains(lower, "secret")
 }
