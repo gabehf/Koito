@@ -142,6 +142,24 @@ function getCfg(): Promise<Config> {
   return fetch(`/apis/web/v1/config`).then((r) => r.json() as Promise<Config>);
 }
 
+async function getOidcLinks(): Promise<OidcLink[]> {
+  const r = await fetch(`/apis/web/v1/user/oidc`);
+  return handleJson<OidcLink[]>(r);
+}
+
+async function startOidcLink(): Promise<{ auth_url: string }> {
+  const r = await fetch(`/apis/web/v1/user/oidc/link`, {
+    method: "POST",
+  });
+  return handleJson<{ auth_url: string }>(r);
+}
+
+function deleteOidcLink(id: number): Promise<Response> {
+  return fetch(`/apis/web/v1/user/oidc/${id}`, {
+    method: "DELETE",
+  });
+}
+
 function submitListen(id: string, ts: Date): Promise<Response> {
   const ms = new Date(ts).getTime();
   const unix = Math.floor(ms / 1000);
@@ -299,6 +317,9 @@ export {
   login,
   logout,
   getCfg,
+  getOidcLinks,
+  startOidcLink,
+  deleteOidcLink,
   deleteItem,
   updateUser,
   getAliases,
@@ -436,6 +457,15 @@ type ApiError = {
 };
 type Config = {
   default_theme: string;
+  oidc_enabled: boolean;
+  oidc_provider_name?: string;
+};
+type OidcLink = {
+  id: number;
+  user_id: number;
+  issuer: string;
+  subject: string;
+  created_at: string;
 };
 type NowPlaying = {
   currently_playing: boolean;
@@ -478,6 +508,7 @@ export type {
   ApiKey,
   ApiError,
   Config,
+  OidcLink,
   NowPlaying,
   Stats,
   RewindStats,

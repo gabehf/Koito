@@ -12,9 +12,18 @@ import About from "./About";
 interface Props {
   open: boolean;
   setOpen: Function;
+  initialTab?: string;
+  oidcError?: string;
+  oidcLinked?: boolean;
 }
 
-export default function SettingsModal({ open, setOpen }: Props) {
+export default function SettingsModal({
+  open,
+  setOpen,
+  initialTab = "Appearance",
+  oidcError,
+  oidcLinked,
+}: Props) {
   const { user, updateAvailable } = useAppContext();
 
   const triggerClasses =
@@ -27,7 +36,7 @@ export default function SettingsModal({ open, setOpen }: Props) {
   return (
     <Modal h={700} isOpen={open} onClose={() => setOpen(false)} maxW={1000}>
       <Tabs
-        defaultValue="Appearance"
+        defaultValue={initialTab}
         orientation="vertical"
         className="flex flex-col sm:flex-row h-full"
       >
@@ -60,7 +69,7 @@ export default function SettingsModal({ open, setOpen }: Props) {
         </TabsList>
 
         <TabsContent value="Account" className={contentClasses}>
-          <AccountPage />
+          <AccountPage oidcError={oidcError} oidcLinked={oidcLinked} />
         </TabsContent>
         <TabsContent value="Appearance" className={contentClasses}>
           <ThemeSwitcher />

@@ -2,8 +2,21 @@ import { useAppContext } from "~/providers/AppProvider";
 import LoginForm from "./LoginForm";
 import Account from "./Account";
 
-export default function AuthForm() {
+interface Props {
+  oidcError?: string;
+  oidcLinked?: boolean;
+}
+
+export default function AuthForm({ oidcError, oidcLinked }: Props) {
   const { user } = useAppContext();
 
-  return <>{user ? <Account /> : <LoginForm />}</>;
+  return (
+    <>
+      {user ? (
+        <Account oidcError={oidcError} oidcLinked={oidcLinked} />
+      ) : (
+        <LoginForm oidcError={oidcError} />
+      )}
+    </>
+  );
 }

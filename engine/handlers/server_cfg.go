@@ -8,11 +8,20 @@ import (
 )
 
 type ServerConfig struct {
-	DefaultTheme string `json:"default_theme"`
+	DefaultTheme     string `json:"default_theme"`
+	OidcEnabled      bool   `json:"oidc_enabled"`
+	OidcProviderName string `json:"oidc_provider_name,omitempty"`
 }
 
 func GetCfgHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		utils.WriteJSON(w, http.StatusOK, ServerConfig{DefaultTheme: cfg.DefaultTheme()})
+		resp := ServerConfig{
+			DefaultTheme: cfg.DefaultTheme(),
+			OidcEnabled:  cfg.OidcEnabled(),
+		}
+		if cfg.OidcEnabled() {
+			resp.OidcProviderName = cfg.OidcProviderName()
+		}
+		utils.WriteJSON(w, http.StatusOK, resp)
 	}
 }

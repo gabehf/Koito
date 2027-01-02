@@ -25,6 +25,7 @@ import (
 	"github.com/gabehf/koito/internal/logger"
 	mbz "github.com/gabehf/koito/internal/mbz"
 	"github.com/gabehf/koito/internal/models"
+	"github.com/gabehf/koito/internal/oidcauth"
 	"github.com/gabehf/koito/internal/utils"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
@@ -213,13 +214,30 @@ func Run(
 		l.Info().Msg("Engine: The environment variable " + cfg.ALLOWED_HOSTS_ENV + " is no longer used and can be removed.")
 	}
 
+	var oidcAuth *oidcauth.Authenticator
+	if cfg.OidcEnabled() {
+		oidcAuth = oidcauth.New(oidcauth.Config{
+			Issuer:       cfg.OidcIssuer(),
+			ClientID:     cfg.OidcClientID(),
+			ClientSecret: cfg.OidcClientSecret(),
+			RedirectURI:  cfg.OidcRedirectURI(),
+			ProviderName: cfg.OidcProviderName(),
+			Subjects:     cfg.OidcSubjects(),
+		})
+		if err := oidcAuth.Warmup(ctx); err != nil {
+			l.Warn().Err(err).Msg("Engine: OIDC discovery failed at startup; will retry on login")
+		} else {
+			l.Info().Str("provider", cfg.OidcProviderName()).Msg("Engine: OIDC authentication enabled")
+		}
+	}
+
 	var ready atomic.Bool
 	mux := chi.NewRouter()
 	mux.Use(middleware.WithRequestID)
 	mux.Use(middleware.Logger(l))
 	mux.Use(chimiddleware.Recoverer)
 	mux.Use(chimiddleware.RealIP)
-	bindRoutes(mux, &ready, store, mbzC)
+	bindRoutes(mux, &ready, store, mbzC, oidcAuth)
 
 	httpServer := &http.Server{
 		Addr:    cfg.ListenAddr(),

@@ -31,6 +31,36 @@ If the environment variable is defined without **and** with the suffix at the sa
 - Default: `false`
 - Description: When `true`, Koito will not show any statistics unless the user is logged in.
 
+##### KOITO_OIDC_ISSUER
+
+- Required: `true` if enabling OpenID Connect login.
+- Description: The OIDC issuer URL (for example, `https://id.example.com`). When `KOITO_OIDC_ISSUER`, `KOITO_OIDC_CLIENT_ID`, and `KOITO_OIDC_REDIRECT_URI` are all set, Koito enables optional OIDC Authorization Code + PKCE (`S256`) login alongside local password authentication. Local logout does not log out of the identity provider, and revoking access at the identity provider does not revoke an already-issued Koito session.
+
+##### KOITO_OIDC_CLIENT_ID
+
+- Required: `true` if enabling OpenID Connect login.
+- Description: The OAuth2/OIDC client ID registered with your identity provider.
+
+##### KOITO_OIDC_CLIENT_SECRET
+
+- Required: `false`
+- Description: The client secret for confidential OIDC clients (supports `KOITO_OIDC_CLIENT_SECRET_FILE`). Omit for public PKCE-only clients.
+
+##### KOITO_OIDC_REDIRECT_URI
+
+- Required: `true` if enabling OpenID Connect login.
+- Description: The exact callback URI configured in your identity provider, e.g. `https://listen.example.com/apis/web/v1/oidc/callback`.
+
+##### KOITO_OIDC_PROVIDER_NAME
+
+- Default: `OIDC`
+- Description: Display name shown on the login and account-linking buttons (for example, `Pocket ID`).
+
+##### KOITO_OIDC_SUBJECTS
+
+- Required: `false`
+- Description: Optional static mapping of immutable OIDC `sub` claims to existing local Koito usernames (`subject=username`, separated by commas or newlines; supports `KOITO_OIDC_SUBJECTS_FILE`). Users can also link and unlink their OIDC identity persistently in **Settings → Account**.
+
 ##### KOITO_BIND_ADDR
 
 - Description: The address to bind to. The default blank value is equivalent to `0.0.0.0`.

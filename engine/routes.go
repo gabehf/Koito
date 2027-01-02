@@ -14,6 +14,7 @@ import (
 	"github.com/gabehf/koito/internal/cfg"
 	"github.com/gabehf/koito/internal/db"
 	mbz "github.com/gabehf/koito/internal/mbz"
+	"github.com/gabehf/koito/internal/oidcauth"
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
@@ -25,6 +26,7 @@ func bindRoutes(
 	ready *atomic.Bool,
 	db db.DB,
 	mbz mbz.MusicBrainzCaller,
+	oidcAuth *oidcauth.Authenticator,
 ) {
 	if !(len(cfg.AllowedOrigins()) == 0) && !(cfg.AllowedOrigins()[0] == "") {
 		r.Use(cors.Handler(cors.Options{
@@ -79,6 +81,30 @@ func bindRoutes(
 			)).Post("/login", handlers.LoginHandler(db))
 		} else {
 			r.Post("/login", handlers.LoginHandler(db))
+		}
+
+		if oidcAuth != nil {
+			if !cfg.RateLimitDisabled() {
+				oidcLimiter := httprate.Limit(
+					10,
+					time.Minute,
+					httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
+						http.Error(w, `{"error":"too many requests"}`, http.StatusTooManyRequests)
+					}),
+				)
+				r.With(oidcLimiter).Get("/oidc/login", handlers.OidcLoginHandler(oidcAuth))
+				r.With(oidcLimiter).Get("/oidc/callback", handlers.OidcCallbackHandler(db, oidcAuth))
+			} else {
+				r.Get("/oidc/login", handlers.OidcLoginHandler(oidcAuth))
+				r.Get("/oidc/callback", handlers.OidcCallbackHandler(db, oidcAuth))
+			}
+
+			r.Group(func(r chi.Router) {
+				r.Use(middleware.Authenticate(db, middleware.AuthModeSessionCookie))
+				r.Get("/user/oidc", handlers.GetOidcLinksHandler(db))
+				r.Post("/user/oidc/link", handlers.OidcStartLinkHandler(oidcAuth))
+				r.Delete("/user/oidc/{id}", handlers.DeleteOidcLinkHandler(db))
+			})
 		}
 
 		r.Get("/health", func(w http.ResponseWriter, r *http.Request) {

@@ -2,6 +2,7 @@ package cfg
 
 import (
 	"fmt"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -50,6 +51,12 @@ const (
 	ARTIST_SEPARATORS_ENV          = "KOITO_ARTIST_SEPARATORS_REGEX"
 	LOGIN_GATE_ENV                 = "KOITO_LOGIN_GATE"
 	FORCE_TZ                       = "KOITO_FORCE_TZ"
+	OIDC_ISSUER_ENV                = "KOITO_OIDC_ISSUER"
+	OIDC_CLIENT_ID_ENV             = "KOITO_OIDC_CLIENT_ID"
+	OIDC_CLIENT_SECRET_ENV         = "KOITO_OIDC_CLIENT_SECRET"
+	OIDC_REDIRECT_URI_ENV          = "KOITO_OIDC_REDIRECT_URI"
+	OIDC_PROVIDER_NAME_ENV         = "KOITO_OIDC_PROVIDER_NAME"
+	OIDC_SUBJECTS_ENV              = "KOITO_OIDC_SUBJECTS"
 )
 
 type config struct {
@@ -89,6 +96,13 @@ type config struct {
 	artistSeparators       []*regexp.Regexp
 	loginGate              bool
 	forceTZ                *time.Location
+	oidcEnabled            bool
+	oidcIssuer             string
+	oidcClientID           string
+	oidcClientSecret       string
+	oidcRedirectURI        string
+	oidcProviderName       string
+	oidcSubjects           map[string]string
 }
 
 var (
@@ -227,6 +241,33 @@ func loadConfig(getenv func(string) string, version string) (*config, error) {
 		}
 	}
 
+	cfg.oidcIssuer = strings.TrimSpace(getenv(OIDC_ISSUER_ENV))
+	cfg.oidcClientID = strings.TrimSpace(getenv(OIDC_CLIENT_ID_ENV))
+	cfg.oidcClientSecret = strings.TrimSpace(getenv(OIDC_CLIENT_SECRET_ENV))
+	cfg.oidcRedirectURI = strings.TrimSpace(getenv(OIDC_REDIRECT_URI_ENV))
+	cfg.oidcProviderName = strings.TrimSpace(getenv(OIDC_PROVIDER_NAME_ENV))
+
+	if cfg.oidcIssuer != "" || cfg.oidcClientID != "" || cfg.oidcRedirectURI != "" {
+		if cfg.oidcIssuer == "" || cfg.oidcClientID == "" || cfg.oidcRedirectURI == "" {
+			return nil, fmt.Errorf("loadConfig: invalid OIDC configuration: %s, %s, and %s must all be set", OIDC_ISSUER_ENV, OIDC_CLIENT_ID_ENV, OIDC_REDIRECT_URI_ENV)
+		}
+		if err := validateHTTPURL(cfg.oidcIssuer, OIDC_ISSUER_ENV); err != nil {
+			return nil, err
+		}
+		if err := validateHTTPURL(cfg.oidcRedirectURI, OIDC_REDIRECT_URI_ENV); err != nil {
+			return nil, err
+		}
+		if cfg.oidcProviderName == "" {
+			cfg.oidcProviderName = "OIDC"
+		}
+		subjects, err := parseOidcSubjects(getenv(OIDC_SUBJECTS_ENV))
+		if err != nil {
+			return nil, err
+		}
+		cfg.oidcSubjects = subjects
+		cfg.oidcEnabled = true
+	}
+
 	switch strings.ToLower(getenv(LOG_LEVEL_ENV)) {
 	case "debug":
 		cfg.logLevel = 0
@@ -248,4 +289,39 @@ func parseBool(s string) bool {
 	} else {
 		return false
 	}
+}
+
+func validateHTTPURL(raw string, envName string) error {
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return fmt.Errorf("loadConfig: invalid URL for %s: must be an absolute http or https URL", envName)
+	}
+	return nil
+}
+
+func parseOidcSubjects(raw string) (map[string]string, error) {
+	subjects := make(map[string]string)
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		for _, entry := range strings.Split(line, ",") {
+			entry = strings.TrimSpace(entry)
+			if entry == "" {
+				continue
+			}
+			subject, username, ok := strings.Cut(entry, "=")
+			if !ok {
+				return nil, fmt.Errorf("loadConfig: invalid %s entry %q: expected subject=username", OIDC_SUBJECTS_ENV, entry)
+			}
+			subject = strings.TrimSpace(subject)
+			username = strings.ToLower(strings.TrimSpace(username))
+			if subject == "" || username == "" {
+				return nil, fmt.Errorf("loadConfig: invalid %s entry %q: subject and username must be non-empty", OIDC_SUBJECTS_ENV, entry)
+			}
+			subjects[subject] = username
+		}
+	}
+	return subjects, nil
 }
