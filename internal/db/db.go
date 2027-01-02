@@ -100,6 +100,13 @@ type UserStore interface {
 	CountUsers(ctx context.Context) (int64, error)
 }
 
+type OidcStore interface {
+	GetUserByOidcSubject(ctx context.Context, issuer, subject string) (*models.User, error)
+	GetOidcLinksByUserID(ctx context.Context, userID int32) ([]models.OidcLink, error)
+	SaveOidcLink(ctx context.Context, userID int32, issuer, subject string) (*models.OidcLink, error)
+	DeleteOidcLink(ctx context.Context, userID int32, id int32) error
+}
+
 type ImageStore interface {
 	ImageHasAssociation(ctx context.Context, image uuid.UUID) (bool, error)
 	GetImageSource(ctx context.Context, image uuid.UUID) (string, error)
@@ -116,6 +123,7 @@ type DB interface {
 	TrackStore
 	ListenStore
 	UserStore
+	OidcStore
 	ImageStore
 	ExportStore
 	Ping(ctx context.Context) error

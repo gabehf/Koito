@@ -35,3 +35,11 @@ type Session struct {
 	ExpiresAt  time.Time
 	Persistent bool
 }
+
+type OidcLink struct {
+	ID        int32     `json:"id"`
+	UserID    int32     `json:"user_id"`
+	Issuer    string    `json:"issuer"`
+	Subject   string    `json:"subject"`
+	CreatedAt time.Time `json:"created_at"`
+}
