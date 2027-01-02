@@ -12,6 +12,8 @@ interface AppContextType {
   configurableHomeActivity: boolean;
   homeItems: number;
   defaultTheme: string;
+  oidcEnabled: boolean;
+  oidcProviderName: string;
   currentVersion: string;
   updateAvailable: boolean;
   firstActivity: Date | undefined;
@@ -35,6 +37,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
   const [defaultTheme, setDefaultTheme] = useState<string | undefined>(
     undefined,
   );
+  const [oidcEnabled, setOidcEnabled] = useState<boolean>(false);
+  const [oidcProviderName, setOidcProviderName] = useState<string>("OIDC");
   const [configurableHomeActivity, setConfigurableHomeActivity] =
     useState<boolean>(false);
   const [homeItems, setHomeItems] = useState<number>(0);
@@ -69,6 +73,10 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
       } else {
         setDefaultTheme("yuu");
       }
+      setOidcEnabled(Boolean(cfg.oidc_enabled));
+      if (cfg.oidc_provider_name) {
+        setOidcProviderName(cfg.oidc_provider_name);
+      }
     });
 
     fetch("/apis/web/v1/first-activity")
@@ -100,6 +108,8 @@ export const AppProvider = ({ children }: { children: React.ReactNode }) => {
     configurableHomeActivity,
     homeItems,
     defaultTheme,
+    oidcEnabled,
+    oidcProviderName,
     currentVersion,
     updateAvailable,
     firstActivity,
